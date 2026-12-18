@@ -48,7 +48,8 @@ cd Burnrate
 ./build.sh --install
 ```
 
-This builds the app from source, installs it to `~/Applications/Burnrate.app` and starts it. Because you build it
+This builds the app from source, installs it to `/Applications/Burnrate.app` (or `~/Applications` if you can't write to
+`/Applications`) and starts it. Because you build it
 yourself, Gatekeeper doesn't block it and no Apple developer account is needed.
 
 On first launch macOS may ask whether Burnrate (via `security`) can use the **"Claude Code-credentials"** Keychain
@@ -72,7 +73,7 @@ cd Burnrate && git pull && ./build.sh --install
 ### Uninstall
 
 ```bash
-pkill -x Burnrate; rm -rf ~/Applications/Burnrate.app ~/Library/Application\ Support/Burnrate
+pkill -x Burnrate; rm -rf /Applications/Burnrate.app ~/Applications/Burnrate.app ~/Library/Application\ Support/Burnrate
 ```
 
 If you turned on Launch at login, turn it off in the menu first (or remove it in System Settings → General → Login Items).
@@ -103,7 +104,7 @@ and only reads that file. It never touches the network or your credentials.
 | Claude shows *"login expired"* | Claude Code refreshes its token when you use it: run `claude` once, then **Refresh**. |
 | Claude shows *"Rate limited – will retry"* | The usage endpoint throttles frequent reads; Burnrate keeps the last numbers and retries in 5 minutes. |
 | Codex shows *"No Codex sessions yet"* | Run any Codex command once; it starts writing limits to `~/.codex/sessions`. |
-| Widget not in the gallery | Make sure the app is in `~/Applications` and has run once, then run `pluginkit -mAvvv -p com.apple.widgetkit-extension \| grep -i -A3 burnrate`. Log out and back in if it's listed but not shown. |
+| Widget not in the gallery | Make sure the app is in `/Applications` (or `~/Applications`) and has run once, then run `pluginkit -mAvvv -p com.apple.widgetkit-extension \| grep -i -A3 burnrate`. Log out and back in if it's listed but not shown. |
 | Letters instead of logos | Install the Claude and/or ChatGPT desktop apps and rebuild with `./build.sh --install`. |
 
 ## Development

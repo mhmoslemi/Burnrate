@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 command -v swiftc >/dev/null || { echo "swiftc not found. Install the Command Line Tools: xcode-select --install"; exit 1; }
 SWIFT_FLAGS=(-target "$(uname -m)-apple-macos14.0" -swift-version 5 -parse-as-library -O)  # native arch: arm64 or x86_64
 
-WIDGET_FLAGS=(-application-extension)
+WIDGET_FLAGS=(-application-extension -Xlinker -e -Xlinker _NSExtensionMain)  # start in Foundation like Xcode-built extensions; WidgetKit finds @main from there
 
 APP="build/Burnrate.app"
 APPEX="$APP/Contents/PlugIns/UsageWidget.appex"
@@ -44,9 +44,10 @@ codesign --force --sign - --timestamp=none "$APP"
 echo "Built $APP"
 
 if [[ "${1:-}" == "--install" ]]; then
-    DEST="$HOME/Applications/Burnrate.app"
+    DIR=/Applications; [[ -w "$DIR" ]] || DIR="$HOME/Applications"  # no admin rights: install for this user only
+    DEST="$DIR/Burnrate.app"
     pkill -x Burnrate && sleep 1 || true  # let it exit before `open`, or LaunchServices fails with -600
-    mkdir -p "$HOME/Applications"
+    mkdir -p "$DIR"
     rm -rf "$DEST"
     ditto "$APP" "$DEST"
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST"
