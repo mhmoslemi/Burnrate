@@ -10,8 +10,8 @@ let package = Package(
         .target(
             name: "BurnrateCore",
             path: "Sources",
-            exclude: ["App/BurnrateApp.swift", "Shared/Logo.swift", "Widget"],
-            sources: ["Shared/Snapshot.swift", "App/Providers.swift"]
+            exclude: ["App/BurnrateApp.swift", "App/Logos.swift", "Shared/Logo.swift", "Widget"],
+            sources: ["Shared/Snapshot.swift", "App/Providers.swift", "App/Antigravity.swift"]
         ),
         .testTarget(name: "BurnrateTests", dependencies: ["BurnrateCore"], path: "Tests/BurnrateTests"),
     ]

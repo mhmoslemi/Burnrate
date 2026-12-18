@@ -1,7 +1,12 @@
 import SwiftUI
 
-/// Official logo copied into the bundle by build.sh ("Claude", "Codex", "ClaudeGlyph", "CodexGlyph"); nil if the source app wasn't installed.
-func logoImage(_ name: String) -> NSImage? { Bundle.main.image(forResource: name) }
+/// Folder where the app copies the vendors' logos from their installed apps; the sandboxed widget reads it too.
+var logosDirectory: URL { Snapshot.url.deletingLastPathComponent().appendingPathComponent("Logos") }
+
+/// Official logo ("Claude", "ClaudeGlyph", "Codex", …) as png or svg; nil if that vendor's app isn't installed.
+func logoImage(_ name: String) -> NSImage? {
+    ["png", "svg"].lazy.compactMap { NSImage(contentsOf: logosDirectory.appendingPathComponent("\(name).\($0)")) }.first
+}
 
 /// Colour app icon for a provider, falling back to its initial in a circle.
 struct ProviderIcon: View {

@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
   usage bars and time until reset.
 - Small, medium and large desktop / Notification Center widgets.
 - Claude usage from the same endpoint Claude Code's `/usage` uses; Codex usage from its local session logs.
+- Antigravity quotas from the local `agy` hub, with a Sign in button that runs `agy login`.
+- Official logos copied at launch from the vendors' installed apps (nothing bundled).
 - Launch at login.
 - Choose which tools appear in the menu bar (⚙︎ → Show in Menu Bar); the popover and widgets always show all of them.
 - Unit tests (Swift Testing) for the Claude and Codex parsers; CI builds on macOS 14 and the latest macOS.

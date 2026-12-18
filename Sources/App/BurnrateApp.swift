@@ -5,6 +5,7 @@ import WidgetKit
 @MainActor final class Store: ObservableObject {
     @Published var claude: ProviderUsage
     @Published var codex: ProviderUsage
+    @Published var antigravity: ProviderUsage
     @Published var updatedAt: Date?
     private var lastClaudeFetch = Date.distantPast
     private var lastVisible = ""
@@ -16,6 +17,8 @@ import WidgetKit
         }
         claude = initial("Claude")
         codex = initial("Codex")
+        antigravity = initial("Antigravity")
+        installVendorLogos()
         Task {
             while true {
                 await refresh(claudeEvery: 300)
@@ -25,7 +28,7 @@ import WidgetKit
     }
 
     /// Every provider, in display order.
-    var all: [ProviderUsage] { [claude, codex] }
+    var all: [ProviderUsage] { [claude, codex, antigravity] }
 
     /// Official glyphs + percentages of the providers not hidden, drawn as one template image so it tints like a native
     /// menu bar icon. With everything hidden it's just a flame, so the item stays clickable.
@@ -53,10 +56,13 @@ import WidgetKit
         return image
     }
 
-    /// Codex always; Claude only when its last fetch is at least `claudeEvery` seconds old.
+    /// Codex and Antigravity (both local) always; Claude only when its last fetch is at least `claudeEvery` seconds old.
     func refresh(claudeEvery interval: TimeInterval) async {
-        // Codex first and published on its own, so a slow/stuck Claude fetch (e.g. keychain prompt) can't hold it back.
+        // Local tools first and published on their own, so a slow/stuck Claude fetch (e.g. keychain prompt) can't hold
+        // them back.
+        async let newAntigravity = fetchAntigravity(previous: antigravity.limits)
         codex = await fetchCodex()
+        antigravity = await newAntigravity
         updatedAt = Date()
         publish()
         if Date().timeIntervalSince(lastClaudeFetch) >= interval {
@@ -201,6 +207,9 @@ struct ProviderCard: View {
             }
             if let error = usage.error {
                 Text(error).font(.caption).foregroundStyle(.secondary)
+            }
+            if usage.error == antigravityNotSignedIn {
+                Button("Sign in to Antigravity…", action: openAntigravityLogin).controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

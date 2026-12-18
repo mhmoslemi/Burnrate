@@ -23,21 +23,6 @@ echo "==> widget"
 swiftc "${SWIFT_FLAGS[@]}" "${WIDGET_FLAGS[@]}" Sources/Shared/*.swift Sources/Widget/*.swift -o "$APPEX/Contents/MacOS/UsageWidget"
 cp "Resources/Widget-Info.plist" "$APPEX/Contents/Info.plist"
 
-echo "==> logos"
-# Official logos from the installed Claude / ChatGPT apps; a missing one is skipped and the UI falls back to an initial.
-CLAUDE_RES=/Applications/Claude.app/Contents/Resources
-CHATGPT_RES=/Applications/ChatGPT.app/Contents/Resources
-for bundle in "$APP" "$APPEX"; do
-    res="$bundle/Contents/Resources"
-    mkdir -p "$res"
-    sips -s format png -Z 256 "$CLAUDE_RES/electron.icns" --out "$res/Claude.png" >/dev/null 2>&1 || echo "  no Claude app icon"
-    cp "$CLAUDE_RES/TrayIconTemplate.png" "$res/ClaudeGlyph.png" 2>/dev/null || echo "  no Claude glyph"
-    cp "$CLAUDE_RES/TrayIconTemplate@2x.png" "$res/ClaudeGlyph@2x.png" 2>/dev/null || true
-    sips -Z 256 "$CHATGPT_RES/icon-codex-light.png" --out "$res/Codex.png" >/dev/null 2>&1 || echo "  no Codex app icon"
-    cp "$CHATGPT_RES/Spot.app/Contents/Resources/Package_MainDotTranscript.bundle/Contents/Resources/codex.svg" \
-       "$res/CodexGlyph.svg" 2>/dev/null || echo "  no Codex glyph"
-done
-
 echo "==> sign (ad-hoc)"
 codesign --force --sign - --timestamp=none --entitlements "Resources/Widget.entitlements" "$APPEX"
 codesign --force --sign - --timestamp=none "$APP"
