@@ -43,8 +43,12 @@ countdown to each reset, so you can pace yourself or switch tools *before* you g
 - 📊 **Every limit, not just one.** Claude's 5-hour session, weekly and per-model weekly limits (like **Fable**);
   Codex's 5-hour and weekly windows; Antigravity's per-model quotas. Each gets a bar that turns green → orange → red
   and a live "resets in 2h 11m" countdown.
-- 🧩 **Widgets in three sizes.** Rings for a quick look, a one-row-per-tool summary, or every limit at once, on the
-  desktop or in Notification Center.
+- 🔥 **Your actual burn rate.** For every limit Burnrate projects where your current pace lands at reset:
+  *On pace · ~75% by reset*, or a heads-up like ***Limit in ~1d 0h at this pace*** while there's still time to slow down.
+- 📈 **History.** Tokens per hour for the last 24 hours and per day for the last 7 and 30 days, stacked by tool, with
+  averages and peaks. Read straight from Claude Code's and Codex's local logs, incrementally, in the background.
+- 🧩 **Two widgets, three sizes each.** *AI Usage* (rings, a one-row summary, or every limit with burn-rate warnings)
+  and *Usage History* (today, the week, the last 24 hours), on the desktop or in Notification Center.
 - 🔑 **Zero setup.** Reuses the sign-ins Claude Code, Codex and Antigravity already have on your Mac. No API keys,
   no accounts, no copy-pasting tokens. Antigravity not signed in? There's a button for that.
 - 🪶 **Featherweight.** ~740 lines of Swift, zero dependencies, ~37 MB of memory and practically 0% CPU: it skips
@@ -52,7 +56,11 @@ countdown to each reset, so you can pace yourself or switch tools *before* you g
 - 🔒 **Private by design.** No analytics, no servers of ours. Your credentials never leave the tools that own them.
 
 <p align="center">
-  <img src="docs/widgets.png" alt="Burnrate widgets: small rings, medium summary and large detail" width="820">
+  <img src="docs/widgets.png" alt="AI Usage widgets: small rings, medium summary and large detail" width="820">
+</p>
+
+<p align="center">
+  <img src="docs/history.png" alt="Usage History widgets: today, the last 7 days and the last 24 hours, stacked by tool" width="820">
 </p>
 
 ## Supported tools
@@ -117,6 +125,7 @@ If you turned on Launch at Login, turn it off first (or in System Settings → G
 | Claude | [Claude Code](https://claude.com/claude-code), signed in with a Claude subscription |
 | Codex | The [Codex CLI](https://github.com/openai/codex), used at least once |
 | Antigravity | The Antigravity CLI (`agy`) or its VS Code extension, running and signed in |
+| Full Codex history *(optional)* | [`zstd`](https://github.com/facebook/zstd) (`brew install zstd`). Codex compresses logs older than about a week; with `zstd` installed Burnrate reads them too, so the 30-day chart is complete. |
 | Logos *(optional)* | The Claude / ChatGPT desktop apps and the Antigravity VS Code extension. Burnrate copies each vendor's logo from them at launch; otherwise it shows a letter. |
 
 ## How it works
@@ -127,8 +136,17 @@ If you turned on Launch at Login, turn it off first (or in System Settings → G
 | **Codex** | The newest `token_count` event in `~/.codex/sessions/**/rollout-*.jsonl`. Codex writes its rate limits there after every turn, so no network call is needed. If the log hasn't changed, nothing is read. | 1 min |
 | **Antigravity** | The running `agy` hub on `127.0.0.1`, found through `~/.gemini/antigravity/daemon/hub_<port>.json` and asked for `RetrieveUserQuotaSummary` with the hub's local CSRF token. | 1 min |
 
-The app writes the combined result to `~/Library/Application Support/Burnrate/usage.json`. The widget is sandboxed,
-has no network access and only reads that one folder.
+**History** comes from the same local logs: every Claude Code reply (`~/.claude/projects/**/*.jsonl`) and every Codex
+turn (`~/.codex/sessions`, including archived and zstd-compressed logs) is counted once, by hour. Burnrate remembers
+how far it has read each file, so after the first pass (well under a second on a month of heavy use) a refresh only
+reads what's new. Charts count fresh input + output tokens; cached input is shown separately because it's nearly free.
+Antigravity keeps no local token log, so it has limits and burn rate but no history.
+
+**Burn rate** is a straight-line projection: how much of the window has passed versus how much of the limit you've
+used. It stays quiet until at least 5% of the window (15 minutes minimum) has elapsed.
+
+The app writes its results to `~/Library/Application Support/Burnrate/` (`usage.json`, `stats.json`). The widgets are
+sandboxed, have no network access and only read that one folder.
 
 ## Privacy
 
@@ -143,7 +161,15 @@ has no network access and only reads that one folder.
 ## FAQ
 
 **Does checking usage use up my limits?**
-No. Burnrate reads usage counters; it never sends a prompt to any model.
+No. Burnrate reads usage counters and local logs; it never sends a prompt to any model.
+
+**Will it slow my Mac down?**
+No. It uses about 40 MB of memory and is idle between refreshes. Log reading runs at background priority, reads only
+new bytes, and skips files that haven't changed.
+
+**Why do my History totals differ from my bill?**
+History counts what Claude Code and Codex log on this Mac. Usage from other devices or from the Claude / ChatGPT apps
+isn't in those logs (it still counts toward the limits Burnrate shows).
 
 **Why does it need my Keychain?**
 Claude's limits are only available from Anthropic's usage endpoint, which needs the sign-in Claude Code already
@@ -160,6 +186,7 @@ stored. Burnrate borrows it read-only; it can't change or export it.
 | *Antigravity not running* | Start `agy`, or open VS Code with the Antigravity extension. |
 | *Antigravity: not signed in* | Click **Sign in to Antigravity…** in the popover, finish in Terminal, then **Refresh**. |
 | Widget missing from the gallery | Open Burnrate once, then check `pluginkit -m -p com.apple.widgetkit-extension -v \| grep -i burnrate`. Log out and in if it's listed but not shown. |
+| Codex history stops about a week back | Install `zstd` (`brew install zstd`) so Burnrate can read Codex's compressed logs. |
 | Letters instead of logos | Install the vendor's app (see Requirements), then quit and reopen Burnrate. |
 
 ## Development
@@ -175,12 +202,15 @@ Tools/make-screenshots.sh   # re-render the README images from the real views
 
 ```
 Sources/
-  Shared/   Snapshot.swift (data model + usage.json), Logo.swift (logos, shared views)  ← app and widget
-  App/      Providers.swift (Claude, Codex), Antigravity.swift, Logos.swift, BurnrateApp.swift (@main, menu bar UI)
-  Widget/   UsageWidget.swift (WidgetKit)
-Tests/      Swift Testing suites for every parser
+  Shared/   ← compiled into the app and both widgets
+            Snapshot.swift (limits model), Stats.swift (history model), Pace.swift (burn rate),
+            HistoryChart.swift (charts), Logo.swift (logos, shared views)
+  App/      Providers.swift (Claude, Codex limits), Antigravity.swift, LogScanner.swift (incremental log reader),
+            ClaudeHistory.swift, CodexHistory.swift, StatsView.swift, Logos.swift, BurnrateApp.swift (@main, menu bar)
+  Widget/   UsageWidget.swift (AI Usage), HistoryWidget.swift (Usage History)
+Tests/      Swift Testing suites for every parser, the scanner, history and burn rate
 Resources/  Info.plists, the widget's sandbox entitlements, AppIcon.icns
-Tools/      App icon and README image renderers
+Tools/      App icon, README image and DMG builders
 build.sh    swiftc + ad-hoc codesign: no Xcode project
 ```
 
