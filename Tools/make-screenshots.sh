@@ -1,6 +1,7 @@
 #!/bin/bash
 # Regenerates the README images in docs/ from the real app and widget views (see Tools/screenshots.swift).
 # Logos come from ~/Library/Application Support/Burnrate/Logos, so run Burnrate once first.
+# Then bump the ?v= on the README's image links: browsers and GitHub cache images by URL.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)

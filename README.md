@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon.png" width="128" alt="Burnrate icon">
+  <img src="docs/icon.png?v=1.1.0" width="128" alt="Burnrate icon">
 </p>
 
 <h1 align="center">Burnrate</h1>
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.png" alt="Burnrate's menu bar item, popover and widgets showing Claude, Codex and Antigravity usage">
+  <img src="docs/hero.png?v=1.1.0" alt="Burnrate's menu bar item, popover and widgets showing Claude, Codex and Antigravity usage">
 </p>
 
 ---
@@ -56,11 +56,11 @@ countdown to each reset, so you can pace yourself or switch tools *before* you g
 - 🔒 **Private by design.** No analytics, no servers of ours. Your credentials never leave the tools that own them.
 
 <p align="center">
-  <img src="docs/widgets.png" alt="AI Usage widgets: small rings, medium summary and large detail" width="820">
+  <img src="docs/widgets.png?v=1.1.0" alt="AI Usage widgets: small rings, medium summary and large detail" width="820">
 </p>
 
 <p align="center">
-  <img src="docs/history.png" alt="Usage History widgets: today, the last 7 days and the last 24 hours, stacked by tool" width="820">
+  <img src="docs/history.png?v=1.1.0" alt="Usage History widgets: today, the last 7 days and the last 24 hours, stacked by tool" width="820">
 </p>
 
 ## Supported tools
