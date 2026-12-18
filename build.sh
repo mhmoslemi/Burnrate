@@ -17,6 +17,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/PlugIns" "$APPEX/Contents/MacOS"
 echo "==> app"
 swiftc "${SWIFT_FLAGS[@]}" Sources/Shared/*.swift Sources/App/*.swift -o "$APP/Contents/MacOS/Burnrate"
 cp "Resources/App-Info.plist" "$APP/Contents/Info.plist"
+mkdir -p "$APP/Contents/Resources" && cp "Resources/AppIcon.icns" "$APP/Contents/Resources/"
 
 echo "==> widget"
 swiftc "${SWIFT_FLAGS[@]}" "${WIDGET_FLAGS[@]}" Sources/Shared/*.swift Sources/Widget/*.swift -o "$APPEX/Contents/MacOS/UsageWidget"

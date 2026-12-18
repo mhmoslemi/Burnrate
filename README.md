@@ -1,6 +1,8 @@
-# Burnrate
+<p align="center"><img src="docs/icon.png" width="160" alt="Burnrate icon"></p>
 
-**See how fast you're burning through your Claude and Codex limits, right in your Mac's menu bar.**
+<h1 align="center">Burnrate</h1>
+
+<p align="center"><b>See how fast you're burning through your Claude and Codex limits, right in your Mac's menu bar.</b></p>
 
 [![build](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml/badge.svg)](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
@@ -115,7 +117,8 @@ Sources/
   Shared/   Snapshot.swift (data model + usage.json), Logo.swift   ← compiled into app and widget
   App/      Main.swift (entry + --selftest), Providers.swift (Claude/Codex readers), BurnrateApp.swift (menu bar UI)
   Widget/   UsageWidget.swift (WidgetKit)
-Resources/  Info.plists and the widget's sandbox entitlements
+Resources/  Info.plists, the widget's sandbox entitlements, AppIcon.icns
+Tools/      make-icon.swift + make-icon.sh: render the app icon (Resources/AppIcon.icns, docs/icon.png)
 build.sh    swiftc + ad-hoc codesign, no Xcode project
 ```
 
