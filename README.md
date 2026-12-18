@@ -7,6 +7,7 @@
 [![CI](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml/badge.svg)](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20WidgetKit-orange)
+[![Release](https://img.shields.io/github/v/release/mhmoslemi/Burnrate)](https://github.com/mhmoslemi/Burnrate/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 Burnrate is a tiny native macOS app that shows how much of your **Claude** (Pro/Max), **Codex** (ChatGPT plan) and
@@ -43,6 +44,18 @@ Burnrate is a tiny native macOS app that shows how much of your **Claude** (Pro/
   copies the official logos from them when it starts; otherwise it shows letters instead.
 
 ## Install
+
+### Download
+
+Get `Burnrate-vX.Y.Z.zip` from the [latest release](https://github.com/mhmoslemi/Burnrate/releases/latest) (Apple silicon),
+unzip it and move **Burnrate.app** to `/Applications`. The app isn't notarized by Apple, so clear the download
+quarantine once before opening it:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Burnrate.app && open /Applications/Burnrate.app
+```
+
+### Build from source
 
 ```bash
 git clone https://github.com/mhmoslemi/Burnrate.git

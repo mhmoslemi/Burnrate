@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write  # create the GitHub Release
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set version from tag
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for plist in Resources/App-Info.plist Resources/Widget-Info.plist; do
+            plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+            plutil -replace CFBundleVersion -string "$GITHUB_RUN_NUMBER" "$plist"
+          done
+
+      - name: Test
+        run: swift test
+
+      - name: Build
+        run: ./build.sh
+
+      - name: Package
+        run: |
+          zip="Burnrate-${GITHUB_REF_NAME}.zip"
+          ditto -c -k --keepParent build/Burnrate.app "$zip"
+          shasum -a 256 "$zip" > "$zip.sha256"
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { found = 1; next }
+            found && /^## \[/       { exit }
+            found && !/^\[.*\]: http/ { print }
+          ' CHANGELOG.md > notes.md
+          cat >> notes.md <<'NOTES'
+
+          ### Install
+          Apple silicon, macOS 14 or later. Unzip, move **Burnrate.app** to `/Applications`, then run
+          `xattr -dr com.apple.quarantine /Applications/Burnrate.app` once (the app isn't notarized) and open it.
+          Or build from source: see the [README](https://github.com/mhmoslemi/Burnrate#install).
+          NOTES
+          test -s notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Burnrate-*.zip Burnrate-*.zip.sha256 \
+            --title "Burnrate $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
