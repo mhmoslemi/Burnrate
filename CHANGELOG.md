@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows
 - Menu bar item showing Claude and Codex usage with their official glyphs (`✳ 80%  ☁ 94%`).
 - Popover with every limit: Claude 5-hour, weekly and per-model weekly (e.g. Fable); Codex 5-hour/weekly;
   usage bars and time until reset.
-- Small and medium desktop / Notification Center widgets.
+- Small, medium and large desktop / Notification Center widgets.
 - Claude usage from the same endpoint Claude Code's `/usage` uses; Codex usage from its local session logs.
 - Launch at login.
 - Choose which tools appear in the menu bar (⚙︎ → Show in Menu Bar); the popover and widgets always show all of them.

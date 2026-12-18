@@ -11,8 +11,8 @@ struct UsageWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "UsageWidget", provider: Provider()) { UsageView(entry: $0) }
             .configurationDisplayName("AI Usage")
-            .description("Claude & Codex limits")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .description("How much of your Claude, Codex and Antigravity limits you've burned.")
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -54,6 +54,9 @@ extension Snapshot {
             ProviderUsage(name: "Codex", limits: [
                 Limit(label: "Week", usedPercent: 93, resetsAt: now.addingTimeInterval(86400 + 3 * 3600)),
             ], error: nil, updatedAt: now),
+            ProviderUsage(name: "Antigravity", limits: [
+                Limit(label: "Gemini 3 Pro", usedPercent: 27, resetsAt: now.addingTimeInterval(3 * 3600)),
+            ], error: nil, updatedAt: now),
         ])
     }
 
@@ -74,7 +77,11 @@ struct UsageView: View {
         Group {
             if let s = entry.snapshot, !s.providers.isEmpty {
                 VStack(spacing: 6) {
-                    if family == .systemSmall { SmallView(snapshot: s) } else { MediumView(snapshot: s, now: entry.date) }
+                    switch family {
+                    case .systemSmall: SmallView(snapshot: s)
+                    case .systemMedium: MediumView(snapshot: s, now: entry.date)
+                    default: LargeView(snapshot: s, now: entry.date)
+                    }
                     if s.isStale(at: entry.date) {
                         Label("stale", systemImage: "clock.badge.exclamationmark")
                             .font(.caption2).foregroundStyle(.secondary)
@@ -92,12 +99,13 @@ struct SmallView: View {
     let snapshot: Snapshot
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        let ring: CGFloat = snapshot.providers.count > 2 ? 42 : 58  // three rings still fit side by side
+        HStack(alignment: .top, spacing: snapshot.providers.count > 2 ? 6 : 12) {
             ForEach(snapshot.providers, id: \.name) { p in
                 VStack(spacing: 4) {
-                    Ring(percent: p.maxPercent, name: p.name).frame(width: 58, height: 58)
+                    Ring(percent: p.maxPercent, name: p.name, lineWidth: ring / 10).frame(width: ring, height: ring)
                     Text(p.maxPercent.map { "\(Int($0.rounded()))%" } ?? "–")
-                        .font(.system(.callout, design: .rounded).weight(.semibold)).monospacedDigit()
+                        .font(.system(ring > 50 ? .callout : .caption, design: .rounded).weight(.semibold)).monospacedDigit()
                     if p.limits.isEmpty, let error = p.error {
                         Text(error).font(.system(size: 9)).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center).lineLimit(3)
@@ -112,39 +120,70 @@ struct SmallView: View {
 struct Ring: View {
     let percent: Double?
     let name: String
+    var lineWidth: CGFloat = 6
 
     var body: some View {
-        ZStack {
-            Circle().stroke(.quaternary, lineWidth: 6)
-            if let percent {
-                Circle().trim(from: 0, to: min(max(percent, 0), 100) / 100)
-                    .stroke(usageColor(percent), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+        GeometryReader { g in
+            ZStack {
+                Circle().stroke(.quaternary, lineWidth: lineWidth)
+                if let percent {
+                    Circle().trim(from: 0, to: min(max(percent, 0), 100) / 100)
+                        .stroke(usageColor(percent), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                ProviderIcon(name: name, size: g.size.width * 0.52)
             }
-            ProviderIcon(name: name, size: 30)
         }
     }
 }
 
+/// One row per tool with its most-used limit.
 struct MediumView: View {
     let snapshot: Snapshot
     let now: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: snapshot.providers.count > 2 ? 9 : 14) {
             ForEach(snapshot.providers, id: \.name) { p in
                 HStack(spacing: 8) {
                     HStack(spacing: 6) {
-                        ProviderIcon(name: p.name, size: 22)
+                        ProviderIcon(name: p.name, size: 20)
+                        Text(p.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(width: 96, alignment: .leading)
+                    if let top = p.limits.max(by: { $0.usedPercent < $1.usedPercent }) {
+                        LimitRow(limit: top, now: now)
+                    } else {
+                        Text(p.error ?? "No data").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Every limit of every tool.
+struct LargeView: View {
+    let snapshot: Snapshot
+    let now: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(snapshot.providers, id: \.name) { p in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        ProviderIcon(name: p.name, size: 24)
                         Text(p.name).font(.headline)
-                    }
-                    .frame(width: 84, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 4) {
-                        if p.limits.isEmpty {
-                            Text(p.error ?? "No data").font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        if let m = p.maxPercent {
+                            Text("\(Int(m.rounded()))%").font(.headline).monospacedDigit().foregroundStyle(usageColor(m))
                         }
-                        ForEach(p.limits, id: \.label) { LimitRow(limit: $0, now: now) }
                     }
+                    if p.limits.isEmpty {
+                        Text(p.error ?? "No data").font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(p.limits, id: \.label) { LimitRow(limit: $0, now: now, labelWidth: 96) }
                 }
             }
         }
@@ -155,10 +194,12 @@ struct MediumView: View {
 struct LimitRow: View {
     let limit: Limit
     let now: Date
+    var labelWidth: CGFloat = 42
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(limit.label).font(.caption).foregroundStyle(.secondary).lineLimit(1).frame(width: 42, alignment: .leading)
+            Text(limit.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                .frame(width: labelWidth, alignment: .leading)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.quaternary)
