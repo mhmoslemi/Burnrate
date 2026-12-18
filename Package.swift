@@ -1,0 +1,18 @@
+// swift-tools-version:5.9
+// SwiftPM runs the unit tests only; build.sh builds the app and widget with swiftc (no Xcode project needed).
+import PackageDescription
+
+let package = Package(
+    name: "Burnrate",
+    platforms: [.macOS(.v14)],
+    targets: [
+        // The app's UI-free data layer, compiled from the same files build.sh uses.
+        .target(
+            name: "BurnrateCore",
+            path: "Sources",
+            exclude: ["App/BurnrateApp.swift", "Shared/Logo.swift", "Widget"],
+            sources: ["Shared/Snapshot.swift", "App/Providers.swift"]
+        ),
+        .testTarget(name: "BurnrateTests", dependencies: ["BurnrateCore"], path: "Tests/BurnrateTests"),
+    ]
+)

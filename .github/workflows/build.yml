@@ -1,20 +1,44 @@
-name: build
+name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  test:
+    name: Unit tests
     runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        run: swift test
+
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-latest]  # oldest supported macOS and the newest runner
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Build app and widget
         run: ./build.sh
-      - name: Self-test
-        run: build/Burnrate.app/Contents/MacOS/Burnrate --selftest
-      - name: Verify signature and bundle
+      - name: Verify bundle
         run: |
           codesign --verify --deep --strict build/Burnrate.app
           plutil -lint build/Burnrate.app/Contents/Info.plist build/Burnrate.app/Contents/PlugIns/UsageWidget.appex/Contents/Info.plist
+          # Without this entry point the widget crashes at launch and never shows in the gallery.
+          nm -m build/Burnrate.app/Contents/PlugIns/UsageWidget.appex/Contents/MacOS/UsageWidget | grep -q '_NSExtensionMain'
+
+  lint:
+    name: Shell lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck build.sh Tools/make-icon.sh

@@ -4,7 +4,7 @@
 
 <p align="center"><b>See how fast you're burning through your Claude and Codex limits, right in your Mac's menu bar.</b></p>
 
-[![build](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml/badge.svg)](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml)
+[![CI](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml/badge.svg)](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20WidgetKit-orange)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -110,23 +110,25 @@ and only reads that file. It never touches the network or your credentials.
 ## Development
 
 ```bash
-./build.sh                                               # build into build/Burnrate.app
-build/Burnrate.app/Contents/MacOS/Burnrate --selftest    # parser tests
-./build.sh --install                                     # build, install and launch
+make            # build into build/Burnrate.app
+make test       # unit tests (Swift Testing)
+make install    # build, install and launch
+make icon       # re-render the app icon
 ```
 
 ```
 Sources/
   Shared/   Snapshot.swift (data model + usage.json), Logo.swift   ← compiled into app and widget
-  App/      Main.swift (entry + --selftest), Providers.swift (Claude/Codex readers), BurnrateApp.swift (menu bar UI)
+  App/      Providers.swift (Claude/Codex readers), BurnrateApp.swift (menu bar UI)
   Widget/   UsageWidget.swift (WidgetKit)
 Resources/  Info.plists, the widget's sandbox entitlements, AppIcon.icns
 Tools/      make-icon.swift + make-icon.sh: render the app icon (Resources/AppIcon.icns, docs/icon.png)
+Tests/      Swift Testing unit tests for the parsers (Package.swift exists only for `swift test`)
 build.sh    swiftc + ad-hoc codesign, no Xcode project
 ```
 
-Contributions are welcome: open an issue or a pull request. Please run `--selftest` before you send one, and keep the
-app dependency-free.
+Contributions are welcome: open an issue or a pull request. Please run `make test` before you send one, and keep the
+app dependency-free. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Disclaimer
 

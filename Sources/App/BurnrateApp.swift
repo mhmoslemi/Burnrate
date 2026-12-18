@@ -85,6 +85,7 @@ let hiddenInMenuBarKey = "hiddenInMenuBar"
 
 func hiddenSet(_ stored: String) -> Set<String> { Set(stored.split(separator: ",").map(String.init)) }
 
+@main
 struct BurnrateApp: App {
     @StateObject private var store = Store()
     @AppStorage(hiddenInMenuBarKey) private var hiddenInMenuBar = ""
