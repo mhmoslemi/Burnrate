@@ -9,24 +9,21 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Unit tests
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: swift test
-        run: swift test
-
-  build:
-    name: Build (${{ matrix.os }})
+  macos:
+    # One job per macOS version runs both the tests and the build, so a push needs as few macOS runners as possible
+    # (they're the scarce ones).
+    name: Test & build (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-latest]  # oldest runner GitHub still offers (the app targets macOS 14) and the newest
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build app and widget
+      - name: Unit tests
+        run: swift test
+      - name: Build app and widgets
         run: ./build.sh
       - name: Verify bundle
         run: |
@@ -34,11 +31,14 @@ jobs:
           plutil -lint build/Burnrate.app/Contents/Info.plist build/Burnrate.app/Contents/PlugIns/UsageWidget.appex/Contents/Info.plist
           # Without this entry point the widget crashes at launch and never shows in the gallery.
           nm -m build/Burnrate.app/Contents/PlugIns/UsageWidget.appex/Contents/MacOS/UsageWidget | grep -q '_NSExtensionMain'
+      - name: Package DMG
+        run: Tools/make-dmg.sh
 
   lint:
     name: Shell lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck build.sh Tools/make-icon.sh
+        run: shellcheck build.sh Tools/*.sh
