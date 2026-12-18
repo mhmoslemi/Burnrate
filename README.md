@@ -1,162 +1,200 @@
-<p align="center"><img src="docs/icon.png" width="160" alt="Burnrate icon"></p>
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="Burnrate icon">
+</p>
 
 <h1 align="center">Burnrate</h1>
 
-<p align="center"><b>See how fast you're burning through your Claude, Codex and Antigravity limits, right in your Mac's menu bar.</b></p>
+<p align="center">
+  <b>Your AI limits, at a glance.</b><br>
+  Claude, Codex and Antigravity usage in your Mac's menu bar and widgets, so you see the wall before you hit it.
+</p>
 
-[![CI](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml/badge.svg)](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml)
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
-![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20WidgetKit-orange)
-[![Release](https://img.shields.io/github/v/release/mhmoslemi/Burnrate)](https://github.com/mhmoslemi/Burnrate/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+<p align="center">
+  <a href="https://github.com/mhmoslemi/Burnrate/releases/latest"><img src="https://img.shields.io/github/v/release/mhmoslemi/Burnrate?label=download&color=f26b38" alt="Download"></a>
+  <a href="https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml"><img src="https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-111?logo=apple" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/SwiftUI-WidgetKit-orange?logo=swift&logoColor=white" alt="SwiftUI + WidgetKit">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3c9" alt="MIT license"></a>
+</p>
 
-Burnrate is a tiny native macOS app that shows how much of your **Claude** (Pro/Max), **Codex** (ChatGPT plan) and
-**Antigravity** limits you've used and when they reset, so you never hit a wall in the middle of a task.
+<p align="center">
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#features"><b>Features</b></a> ·
+  <a href="#how-it-works"><b>How it works</b></a> ·
+  <a href="#privacy"><b>Privacy</b></a> ·
+  <a href="#faq"><b>FAQ</b></a>
+</p>
 
-```
-✳ 80%  ☁ 94%          ← menu bar: highest limit per tool
-```
+<p align="center">
+  <img src="docs/hero.png" alt="Burnrate's menu bar item, popover and widgets showing Claude, Codex and Antigravity usage">
+</p>
 
-| Claude | Codex | Antigravity |
-| --- | --- | --- |
-| 5-hour session · Weekly · per-model weekly (e.g. **Fable**) | 5-hour · Weekly | Per-model quotas (5-hour · Weekly) |
+---
+
+You're three files into a refactor when the message lands: *usage limit reached, resets at 9 PM.*
+**Burnrate** keeps every 5-hour and weekly window of the AI coding tools you pay for one glance away, with a
+countdown to each reset, so you can pace yourself or switch tools *before* you get cut off.
 
 ## Features
 
-- **Menu bar** – official Claude, Codex and Antigravity glyphs with the most-used limit of each; adapts to light and dark menu bars.
-  Pick which tools appear there (⚙︎ → *Show in Menu Bar*); click it to see everything.
-- **Popover** – every limit with a coloured bar (green < 70 %, orange < 90 %, red ≥ 90 %) and a reset countdown.
-- **Widgets** – small (a ring per tool), medium (each tool's most-used limit) and large (every limit, with live
-  countdowns) for the desktop and Notification Center.
-- **No setup** – reuses the logins Claude Code, Codex and Antigravity already have on your Mac. No API keys to paste.
-  Not signed in to Antigravity? There's a **Sign in** button.
-- **Light** – ~600 lines of Swift, no dependencies, no background services besides the app itself.
-- **Launch at login** – one toggle.
+- 🔥 **Menu bar at a glance.** The official Claude, Codex and Antigravity marks with each tool's most-used limit.
+  It's a template image, so it tints like a native icon on light and dark menu bars. Choose which tools show there
+  (⚙︎ → *Show in Menu Bar*); click it for everything else.
+- 📊 **Every limit, not just one.** Claude's 5-hour session, weekly and per-model weekly limits (like **Fable**);
+  Codex's 5-hour and weekly windows; Antigravity's per-model quotas. Each gets a bar that turns green → orange → red
+  and a live "resets in 2h 11m" countdown.
+- 🧩 **Widgets in three sizes.** Rings for a quick look, a one-row-per-tool summary, or every limit at once, on the
+  desktop or in Notification Center.
+- 🔑 **Zero setup.** Reuses the sign-ins Claude Code, Codex and Antigravity already have on your Mac. No API keys,
+  no accounts, no copy-pasting tokens. Antigravity not signed in? There's a button for that.
+- 🪶 **Featherweight.** ~740 lines of Swift, zero dependencies, ~37 MB of memory and practically 0% CPU: it skips
+  work when nothing changed and only redraws when a number moves.
+- 🔒 **Private by design.** No analytics, no servers of ours. Your credentials never leave the tools that own them.
 
-## Requirements
+<p align="center">
+  <img src="docs/widgets.png" alt="Burnrate widgets: small rings, medium summary and large detail" width="820">
+</p>
 
-- macOS 14 Sonoma or later (Apple silicon or Intel)
-- Xcode **Command Line Tools** (full Xcode is *not* needed): `xcode-select --install`
-- For Claude: [Claude Code](https://claude.com/claude-code) signed in with a Claude subscription
-- For Codex: the [Codex CLI](https://github.com/openai/codex) used at least once
-- For Antigravity: the Antigravity CLI (`agy`) or its VS Code extension, running and signed in
-- Optional: the Claude and ChatGPT desktop apps and the Antigravity VS Code extension. If they're installed, Burnrate
-  copies the official logos from them when it starts; otherwise it shows letters instead.
+## Supported tools
+
+| Tool | Limits shown | Where the numbers come from |
+| --- | --- | --- |
+| <img src="https://img.shields.io/badge/-Claude-d97757" alt=""> **Claude** (Pro / Max) | 5-hour session · Weekly · Per-model weekly (e.g. Fable) | The same endpoint Claude Code's `/usage` uses |
+| <img src="https://img.shields.io/badge/-Codex-5b5bd6" alt=""> **Codex** (ChatGPT plans) | 5-hour · Weekly | Codex's own local session logs |
+| <img src="https://img.shields.io/badge/-Antigravity-4285f4" alt=""> **Antigravity** | Per-model quotas (5-hour · Weekly) | The local `agy` hub on your Mac |
 
 ## Install
 
 ### Download
 
-Get `Burnrate-vX.Y.Z.zip` from the [latest release](https://github.com/mhmoslemi/Burnrate/releases/latest) (Apple silicon),
-unzip it and move **Burnrate.app** to `/Applications`. The app isn't notarized by Apple, so clear the download
-quarantine once before opening it:
+1. Grab **`Burnrate-vX.Y.Z.zip`** from the [latest release](https://github.com/mhmoslemi/Burnrate/releases/latest)
+   (Apple silicon, macOS 14 or later).
+2. Unzip it and drag **Burnrate.app** into `/Applications`.
+3. Burnrate isn't notarized by Apple yet, so clear the download quarantine once and open it:
 
-```bash
-xattr -dr com.apple.quarantine /Applications/Burnrate.app && open /Applications/Burnrate.app
-```
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Burnrate.app && open /Applications/Burnrate.app
+   ```
 
 ### Build from source
+
+All you need is the Xcode **Command Line Tools** (`xcode-select --install`). Full Xcode isn't required.
 
 ```bash
 git clone https://github.com/mhmoslemi/Burnrate.git
 cd Burnrate
-./build.sh --install
+make install
 ```
 
-This builds the app from source, installs it to `/Applications/Burnrate.app` (or `~/Applications` if you can't write to
-`/Applications`) and starts it. Because you build it
-yourself, Gatekeeper doesn't block it and no Apple developer account is needed.
+That builds the app, installs it to `/Applications` (or `~/Applications` without admin rights) and starts it. A build
+you made yourself is never blocked by Gatekeeper, and no Apple developer account is needed.
 
-On first launch macOS may ask whether Burnrate (via `security`) can use the **"Claude Code-credentials"** Keychain
-item. Click **Always Allow**, otherwise the Claude numbers can't load.
+### First run
 
-### Add the widget
+- **Keychain prompt.** macOS may ask whether Burnrate (via `security`) can read the **"Claude Code-credentials"**
+  Keychain item. Choose **Always Allow**; that's how it reads your Claude usage.
+- **Widgets.** Right-click the desktop → **Edit Widgets…** → search **Burnrate** → drag in the small, medium or large
+  *AI Usage* widget.
+- **Start at login.** Click the menu bar item → ⚙︎ → **Launch at Login**.
 
-Right-click the desktop → **Edit Widgets…** → search **Burnrate** → drag the small, medium or large "AI Usage" widget where
-you want it. (Or open Notification Center → **Edit Widgets**.)
-
-### Start at login
-
-Click the menu bar item → turn on **Launch at login**.
-
-### Update
+### Update · Uninstall
 
 ```bash
-cd Burnrate && git pull && ./build.sh --install
+cd Burnrate && git pull && make install
 ```
-
-### Uninstall
 
 ```bash
 pkill -x Burnrate; rm -rf /Applications/Burnrate.app ~/Applications/Burnrate.app ~/Library/Application\ Support/Burnrate
 ```
 
-If you turned on Launch at login, turn it off in the menu first (or remove it in System Settings → General → Login Items).
+If you turned on Launch at Login, turn it off first (or in System Settings → General → Login Items).
+
+### Requirements
+
+| For | You need |
+| --- | --- |
+| The app | macOS 14 Sonoma or later |
+| Claude | [Claude Code](https://claude.com/claude-code), signed in with a Claude subscription |
+| Codex | The [Codex CLI](https://github.com/openai/codex), used at least once |
+| Antigravity | The Antigravity CLI (`agy`) or its VS Code extension, running and signed in |
+| Logos *(optional)* | The Claude / ChatGPT desktop apps and the Antigravity VS Code extension. Burnrate copies each vendor's logo from them at launch; otherwise it shows a letter. |
 
 ## How it works
 
 | | Source | Refresh |
 | --- | --- | --- |
-| **Claude** | `GET https://api.anthropic.com/api/oauth/usage`, the endpoint Claude Code's `/usage` command calls, authenticated with Claude Code's own OAuth token from the macOS Keychain (`security find-generic-password -s "Claude Code-credentials"`). | every 5 min |
-| **Codex** | The newest `token_count` event in `~/.codex/sessions/**/rollout-*.jsonl`. Codex writes its current rate limits there after every turn, so no network call is needed. | every 60 s |
-| **Antigravity** | The running `agy` hub on `127.0.0.1`, found through `~/.gemini/antigravity/daemon/hub_<port>.json` and asked for `RetrieveUserQuotaSummary` with the hub's local CSRF token. The hub holds the Google login; Burnrate never sees it. | every 60 s |
+| **Claude** | `GET https://api.anthropic.com/api/oauth/usage`, the endpoint Claude Code's `/usage` command calls, authenticated with Claude Code's own OAuth token from the macOS Keychain. | 5 min |
+| **Codex** | The newest `token_count` event in `~/.codex/sessions/**/rollout-*.jsonl`. Codex writes its rate limits there after every turn, so no network call is needed. If the log hasn't changed, nothing is read. | 1 min |
+| **Antigravity** | The running `agy` hub on `127.0.0.1`, found through `~/.gemini/antigravity/daemon/hub_<port>.json` and asked for `RetrieveUserQuotaSummary` with the hub's local CSRF token. | 1 min |
 
-The app writes the combined result to `~/Library/Application Support/Burnrate/usage.json`. The widget is sandboxed
-and only reads that file. It never touches the network or your credentials.
+The app writes the combined result to `~/Library/Application Support/Burnrate/usage.json`. The widget is sandboxed,
+has no network access and only reads that one folder.
 
-### Privacy & security
+## Privacy
 
-- The Claude token is read on demand and sent **only** to `api.anthropic.com`. It is never logged or written to disk.
-- Codex logs are read locally; only the rate-limit numbers are kept.
-- Antigravity is asked over loopback only (`127.0.0.1`); its sign-in runs Antigravity's own `agy login`.
-- No analytics, no telemetry, no third-party servers.
-- `~/Library/Application Support/Burnrate/claude-usage-raw.json` keeps the last raw usage answer (percentages and
-  reset times only), which helps when Anthropic adds a new kind of limit.
+- **Your Claude token** is read from the Keychain on demand and sent **only** to `api.anthropic.com`. It is never
+  logged or written to disk.
+- **Codex logs** are read locally; only the rate-limit numbers are kept.
+- **Antigravity** is asked over loopback (`127.0.0.1`) only. The hub holds your Google login; Burnrate never sees it,
+  and *Sign in* simply runs Antigravity's own `agy login`.
+- **No analytics, no telemetry, no third-party servers.** See [SECURITY.md](SECURITY.md) for the full threat model
+  and how to report a vulnerability.
 
-## Troubleshooting
+## FAQ
 
-| Symptom | Fix |
+**Does checking usage use up my limits?**
+No. Burnrate reads usage counters; it never sends a prompt to any model.
+
+**Why does it need my Keychain?**
+Claude's limits are only available from Anthropic's usage endpoint, which needs the sign-in Claude Code already
+stored. Burnrate borrows it read-only; it can't change or export it.
+
+**Something shows an error. What now?**
+
+| Message | Fix |
 | --- | --- |
-| Claude shows *"Claude Code login not found"* | Run `claude` and sign in, then click **Refresh**. If macOS asked about the Keychain and you clicked *Deny*, quit and reopen Burnrate and choose **Always Allow**. |
-| Claude shows *"login expired"* | Claude Code refreshes its token when you use it: run `claude` once, then **Refresh**. |
-| Claude shows *"Rate limited – will retry"* | The usage endpoint throttles frequent reads; Burnrate keeps the last numbers and retries in 5 minutes. |
-| Codex shows *"No Codex sessions yet"* | Run any Codex command once; it starts writing limits to `~/.codex/sessions`. |
-| Widget not in the gallery | Make sure the app is in `/Applications` (or `~/Applications`) and has run once, then run `pluginkit -mAvvv -p com.apple.widgetkit-extension \| grep -i -A3 burnrate`. Log out and back in if it's listed but not shown. |
-| Antigravity shows *"not running"* | Burnrate reads quota from a running `agy` hub: start `agy` or open VS Code with the Antigravity extension. |
-| Antigravity shows *"not signed in"* | Click **Sign in to Antigravity…** in the popover (runs `agy login` in Terminal), then **Refresh**. |
-| Letters instead of logos | Install the Claude / ChatGPT desktop apps or the Antigravity VS Code extension, then quit and reopen Burnrate. |
+| *Claude Code login not found* | Run `claude` and sign in, then **Refresh**. If you denied the Keychain prompt, reopen Burnrate and choose **Always Allow**. |
+| *Claude login expired* | Claude Code refreshes its token when you use it: run `claude` once, then **Refresh**. |
+| *Rate limited – will retry* | The usage endpoint throttles frequent reads; Burnrate keeps the last numbers and tries again in 5 minutes. |
+| *No Codex sessions yet* | Run any Codex command once. |
+| *Antigravity not running* | Start `agy`, or open VS Code with the Antigravity extension. |
+| *Antigravity: not signed in* | Click **Sign in to Antigravity…** in the popover, finish in Terminal, then **Refresh**. |
+| Widget missing from the gallery | Open Burnrate once, then check `pluginkit -m -p com.apple.widgetkit-extension -v \| grep -i burnrate`. Log out and in if it's listed but not shown. |
+| Letters instead of logos | Install the vendor's app (see Requirements), then quit and reopen Burnrate. |
 
 ## Development
 
 ```bash
-make            # build into build/Burnrate.app
+make            # build build/Burnrate.app
 make test       # unit tests (Swift Testing)
 make install    # build, install and launch
 make icon       # re-render the app icon
+Tools/make-screenshots.sh   # re-render the README images from the real views
 ```
 
 ```
 Sources/
-  Shared/   Snapshot.swift (data model + usage.json), Logo.swift   ← compiled into app and widget
-  App/      Providers.swift (Claude/Codex), Antigravity.swift, Logos.swift, BurnrateApp.swift (@main, menu bar UI)
+  Shared/   Snapshot.swift (data model + usage.json), Logo.swift (logos, shared views)  ← app and widget
+  App/      Providers.swift (Claude, Codex), Antigravity.swift, Logos.swift, BurnrateApp.swift (@main, menu bar UI)
   Widget/   UsageWidget.swift (WidgetKit)
+Tests/      Swift Testing suites for every parser
 Resources/  Info.plists, the widget's sandbox entitlements, AppIcon.icns
-Tools/      make-icon.swift + make-icon.sh: render the app icon (Resources/AppIcon.icns, docs/icon.png)
-Tests/      Swift Testing unit tests for the parsers (Package.swift exists only for `swift test`)
-build.sh    swiftc + ad-hoc codesign, no Xcode project
+Tools/      App icon and README image renderers
+build.sh    swiftc + ad-hoc codesign: no Xcode project
 ```
 
-Contributions are welcome: open an issue or a pull request. Please run `make test` before you send one, and keep the
-app dependency-free. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), run `make test`, and keep it dependency-free.
+Every push runs the tests, builds on macOS 14 and the latest macOS, and lints the scripts. Every `vX.Y.Z` tag
+publishes a release.
 
 ## Disclaimer
 
-Burnrate is an independent open-source project. It is **not affiliated with, endorsed by or sponsored by Anthropic,
-OpenAI or Google**. Claude is a trademark of Anthropic; Codex and ChatGPT are trademarks of OpenAI; Antigravity is a
-trademark of Google. The logos are not part of this repository or the app: Burnrate copies them at launch from the
-vendors' own apps already installed on your Mac. The Claude usage
-endpoint is not a public, documented API and may change without notice.
+Burnrate is an independent open-source project, **not affiliated with, endorsed by or sponsored by Anthropic, OpenAI
+or Google**. Claude is a trademark of Anthropic; Codex and ChatGPT are trademarks of OpenAI; Antigravity is a
+trademark of Google. The app doesn't ship these logos: it copies them at launch from the vendors' own apps on your
+Mac, and the screenshots show them as they appear there. The Claude usage endpoint isn't a public, documented API and
+may change without notice.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © mhmoslemi
