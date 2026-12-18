@@ -1,0 +1,185 @@
+import SwiftUI
+import ServiceManagement
+import WidgetKit
+
+@MainActor final class Store: ObservableObject {
+    @Published var claude: ProviderUsage
+    @Published var codex: ProviderUsage
+    @Published var updatedAt: Date?
+    private var lastClaudeFetch = Date.distantPast
+    private var lastVisible = ""
+
+    init() {
+        let saved = Snapshot.load()?.providers ?? []
+        func initial(_ name: String) -> ProviderUsage {
+            saved.first { $0.name == name } ?? ProviderUsage(name: name, limits: [], error: nil, updatedAt: .distantPast)
+        }
+        claude = initial("Claude")
+        codex = initial("Codex")
+        Task {
+            while true {
+                await refresh(claudeEvery: 300)
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+    }
+
+    /// Official glyphs + percentages drawn as one template image, so it tints like a native menu bar icon.
+    var menuBarImage: NSImage {
+        func pct(_ p: ProviderUsage) -> String { p.maxPercent.map { "\(Int($0.rounded()))%" } ?? "–" }
+        let content = HStack(spacing: 8) {
+            ForEach([claude, codex], id: \.name) { p in
+                HStack(spacing: 3) {
+                    if let glyph = logoImage("\(p.name)Glyph") {
+                        Image(nsImage: glyph).resizable().frame(width: 15, height: 15)
+                    } else {
+                        Text(p.name.prefix(1))
+                    }
+                    Text(pct(p))
+                }
+            }
+        }
+        .font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(.black)
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
+        let image = renderer.nsImage ?? NSImage()
+        image.isTemplate = true
+        return image
+    }
+
+    /// Codex always; Claude only when its last fetch is at least `claudeEvery` seconds old.
+    func refresh(claudeEvery interval: TimeInterval) async {
+        // Codex first and published on its own, so a slow/stuck Claude fetch (e.g. keychain prompt) can't hold it back.
+        codex = await fetchCodex()
+        updatedAt = Date()
+        publish()
+        if Date().timeIntervalSince(lastClaudeFetch) >= interval {
+            lastClaudeFetch = Date()
+            claude = await fetchClaude(previous: claude.limits)
+            publish()
+        }
+    }
+
+    private func publish() {
+        let snapshot = Snapshot(providers: [claude, codex])
+        do { try snapshot.save() } catch { print("Burnrate: could not save snapshot: \(error)") }
+        // Widget reloads are budgeted: only ask when something the widget shows has changed.
+        let visible = snapshot.providers.map { p in
+            "\(p.name) \(p.error ?? "") " + p.limits.map { "\($0.label)=\(Int($0.usedPercent.rounded()))" }.joined(separator: ",")
+        }.joined(separator: "|")
+        if visible != lastVisible {
+            lastVisible = visible
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+}
+
+struct BurnrateApp: App {
+    @StateObject private var store = Store()
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuView().environmentObject(store)
+        } label: {
+            Image(nsImage: store.menuBarImage)
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+struct MenuView: View {
+    @EnvironmentObject var store: Store
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginError: String?
+    @State private var refreshing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ProviderCard(usage: store.claude)
+            ProviderCard(usage: store.codex)
+            HStack(spacing: 14) {
+                if let updated = store.updatedAt {
+                    Text("Updated \(updated.formatted(date: .omitted, time: .shortened))").font(.caption)
+                }
+                Spacer()
+                Button {
+                    Task { refreshing = true; await store.refresh(claudeEvery: 60); refreshing = false }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .rotationEffect(.degrees(refreshing ? 360 : 0))
+                        .animation(refreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default,
+                                   value: refreshing)
+                }
+                .disabled(refreshing)
+                .help("Refresh now")
+                Menu {
+                    Toggle("Launch at Login", isOn: Binding(get: { launchAtLogin }, set: setLaunchAtLogin))
+                    Divider()
+                    Button("Quit Burnrate") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Settings")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 4)
+            if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
+        }
+        .padding(12)
+        .frame(width: 300)
+    }
+
+    private func setLaunchAtLogin(_ on: Bool) {
+        do {
+            try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+            loginError = nil
+        } catch {
+            loginError = error.localizedDescription
+        }
+        let status = SMAppService.mainApp.status
+        launchAtLogin = status == .enabled
+        if status == .requiresApproval { loginError = "Allow Burnrate in System Settings › General › Login Items" }
+    }
+}
+
+struct ProviderCard: View {
+    let usage: ProviderUsage
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                ProviderIcon(name: usage.name, size: 26)
+                Text(usage.name).font(.headline)
+                Spacer()
+                if let p = usage.maxPercent {
+                    Text("\(Int(p.rounded()))%").font(.title3.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(usageColor(p))
+                }
+            }
+            ForEach(usage.limits, id: \.label) { limit in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(limit.label)
+                        Spacer()
+                        Text(["\(Int(limit.usedPercent.rounded()))% used", resetText(limit.resetsAt, now: Date())]
+                            .compactMap { $0 }.joined(separator: " · "))
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.caption)
+                    ProgressView(value: min(max(limit.usedPercent, 0), 100), total: 100)
+                        .tint(usageColor(limit.usedPercent))
+                }
+            }
+            if let error = usage.error {
+                Text(error).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+    }
+}

@@ -1,0 +1,134 @@
+# Burnrate
+
+**See how fast you're burning through your Claude and Codex limits, right in your Mac's menu bar.**
+
+[![build](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml/badge.svg)](https://github.com/mhmoslemi/Burnrate/actions/workflows/build.yml)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
+![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20WidgetKit-orange)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+Burnrate is a tiny native macOS app that shows how much of your **Claude** (Pro/Max) and **Codex** (ChatGPT plan)
+limits you've used and when they reset, so you never hit a wall in the middle of a task.
+
+```
+✳ 80%  ☁ 94%          ← menu bar: highest limit per tool
+```
+
+| Claude | Codex |
+| --- | --- |
+| 5-hour session · Weekly · per-model weekly (e.g. **Fable**) | 5-hour · Weekly |
+
+## Features
+
+- **Menu bar** – official Claude and Codex glyphs with the most-used limit of each; adapts to light and dark menu bars.
+- **Popover** – every limit with a coloured bar (green < 70 %, orange < 90 %, red ≥ 90 %) and a reset countdown.
+- **Widgets** – small (rings with logos) and medium (all limits with live countdowns) for the desktop and Notification Center.
+- **No setup** – reuses the logins Claude Code and Codex already have on your Mac. No API keys to paste.
+- **Light** – ~600 lines of Swift, no dependencies, no background services besides the app itself.
+- **Launch at login** – one toggle.
+
+## Requirements
+
+- macOS 14 Sonoma or later (Apple silicon or Intel)
+- Xcode **Command Line Tools** (full Xcode is *not* needed): `xcode-select --install`
+- For Claude: [Claude Code](https://claude.com/claude-code) signed in with a Claude subscription
+- For Codex: the [Codex CLI](https://github.com/openai/codex) used at least once
+- Optional: the Claude desktop app and the ChatGPT desktop app. If they're installed, the build copies the official
+  logos from them; otherwise Burnrate shows letters instead.
+
+## Install
+
+```bash
+git clone https://github.com/mhmoslemi/Burnrate.git
+cd Burnrate
+./build.sh --install
+```
+
+This builds the app from source, installs it to `~/Applications/Burnrate.app` and starts it. Because you build it
+yourself, Gatekeeper doesn't block it and no Apple developer account is needed.
+
+On first launch macOS may ask whether Burnrate (via `security`) can use the **"Claude Code-credentials"** Keychain
+item. Click **Always Allow**, otherwise the Claude numbers can't load.
+
+### Add the widget
+
+Right-click the desktop → **Edit Widgets…** → search **Burnrate** → drag the small or medium "AI Usage" widget where
+you want it. (Or open Notification Center → **Edit Widgets**.)
+
+### Start at login
+
+Click the menu bar item → turn on **Launch at login**.
+
+### Update
+
+```bash
+cd Burnrate && git pull && ./build.sh --install
+```
+
+### Uninstall
+
+```bash
+pkill -x Burnrate; rm -rf ~/Applications/Burnrate.app ~/Library/Application\ Support/Burnrate
+```
+
+If you turned on Launch at login, turn it off in the menu first (or remove it in System Settings → General → Login Items).
+
+## How it works
+
+| | Source | Refresh |
+| --- | --- | --- |
+| **Claude** | `GET https://api.anthropic.com/api/oauth/usage`, the endpoint Claude Code's `/usage` command calls, authenticated with Claude Code's own OAuth token from the macOS Keychain (`security find-generic-password -s "Claude Code-credentials"`). | every 5 min |
+| **Codex** | The newest `token_count` event in `~/.codex/sessions/**/rollout-*.jsonl`. Codex writes its current rate limits there after every turn, so no network call is needed. | every 60 s |
+
+The app writes the combined result to `~/Library/Application Support/Burnrate/usage.json`. The widget is sandboxed
+and only reads that file. It never touches the network or your credentials.
+
+### Privacy & security
+
+- The Claude token is read on demand and sent **only** to `api.anthropic.com`. It is never logged or written to disk.
+- Codex logs are read locally; only the rate-limit numbers are kept.
+- No analytics, no telemetry, no third-party servers.
+- `~/Library/Application Support/Burnrate/claude-usage-raw.json` keeps the last raw usage answer (percentages and
+  reset times only), which helps when Anthropic adds a new kind of limit.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| Claude shows *"Claude Code login not found"* | Run `claude` and sign in, then click **Refresh**. If macOS asked about the Keychain and you clicked *Deny*, quit and reopen Burnrate and choose **Always Allow**. |
+| Claude shows *"login expired"* | Claude Code refreshes its token when you use it: run `claude` once, then **Refresh**. |
+| Claude shows *"Rate limited – will retry"* | The usage endpoint throttles frequent reads; Burnrate keeps the last numbers and retries in 5 minutes. |
+| Codex shows *"No Codex sessions yet"* | Run any Codex command once; it starts writing limits to `~/.codex/sessions`. |
+| Widget not in the gallery | Make sure the app is in `~/Applications` and has run once, then run `pluginkit -mAvvv -p com.apple.widgetkit-extension \| grep -i -A3 burnrate`. Log out and back in if it's listed but not shown. |
+| Letters instead of logos | Install the Claude and/or ChatGPT desktop apps and rebuild with `./build.sh --install`. |
+
+## Development
+
+```bash
+./build.sh                                               # build into build/Burnrate.app
+build/Burnrate.app/Contents/MacOS/Burnrate --selftest    # parser tests
+./build.sh --install                                     # build, install and launch
+```
+
+```
+Sources/
+  Shared/   Snapshot.swift (data model + usage.json), Logo.swift   ← compiled into app and widget
+  App/      Main.swift (entry + --selftest), Providers.swift (Claude/Codex readers), BurnrateApp.swift (menu bar UI)
+  Widget/   UsageWidget.swift (WidgetKit)
+Resources/  Info.plists and the widget's sandbox entitlements
+build.sh    swiftc + ad-hoc codesign, no Xcode project
+```
+
+Contributions are welcome: open an issue or a pull request. Please run `--selftest` before you send one, and keep the
+app dependency-free.
+
+## Disclaimer
+
+Burnrate is an independent open-source project. It is **not affiliated with, endorsed by or sponsored by Anthropic or
+OpenAI**. Claude is a trademark of Anthropic; Codex and ChatGPT are trademarks of OpenAI. The logos are not part of
+this repository. They are copied at build time from the vendors' apps already installed on your Mac. The Claude usage
+endpoint is not a public, documented API and may change without notice.
+
+## License
+
+[MIT](LICENSE)

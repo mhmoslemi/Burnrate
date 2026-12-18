@@ -1,0 +1,20 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app and widget
+        run: ./build.sh
+      - name: Self-test
+        run: build/Burnrate.app/Contents/MacOS/Burnrate --selftest
+      - name: Verify signature and bundle
+        run: |
+          codesign --verify --deep --strict build/Burnrate.app
+          plutil -lint build/Burnrate.app/Contents/Info.plist build/Burnrate.app/Contents/PlugIns/UsageWidget.appex/Contents/Info.plist
