@@ -1,5 +1,5 @@
 # Developer entry points. build.sh does the real work; SwiftPM is only used for tests.
-.PHONY: all build test install icon clean
+.PHONY: all build test install dmg icon clean
 
 # Without full Xcode, SwiftPM can't find the swift-testing framework that ships with the Command Line Tools, and the
 # Testing+Foundation cross-import overlay ships without its module there, so turn overlays off.
@@ -19,6 +19,9 @@ test:
 
 install:
 	./build.sh --install
+
+dmg: build
+	Tools/make-dmg.sh
 
 icon:
 	Tools/make-icon.sh

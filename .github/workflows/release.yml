@@ -27,11 +27,12 @@ jobs:
       - name: Build
         run: ./build.sh
 
-      - name: Package
+      - name: Package (DMG + zip)
         run: |
-          zip="Burnrate-${GITHUB_REF_NAME}.zip"
-          ditto -c -k --keepParent build/Burnrate.app "$zip"
-          shasum -a 256 "$zip" > "$zip.sha256"
+          name="Burnrate-${GITHUB_REF_NAME}"
+          Tools/make-dmg.sh "$name.dmg"
+          ditto -c -k --keepParent build/Burnrate.app "$name.zip"
+          shasum -a 256 "$name.dmg" "$name.zip" > "$name.sha256"
 
       - name: Release notes from CHANGELOG.md
         run: |
@@ -44,8 +45,9 @@ jobs:
           cat >> notes.md <<'NOTES'
 
           ### Install
-          Apple silicon, macOS 14 or later. Unzip, move **Burnrate.app** to `/Applications`, then run
-          `xattr -dr com.apple.quarantine /Applications/Burnrate.app` once (the app isn't notarized) and open it.
+          Apple silicon, macOS 14 or later. Open **Burnrate-*.dmg** and drag **Burnrate** onto **Applications**
+          (or unzip the .zip). The app isn't notarized yet, so run this once before opening it:
+          `xattr -dr com.apple.quarantine /Applications/Burnrate.app`
           Or build from source: see the [README](https://github.com/mhmoslemi/Burnrate#install).
           NOTES
           test -s notes.md
@@ -54,5 +56,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Burnrate-*.zip Burnrate-*.zip.sha256 \
+          gh release create "$GITHUB_REF_NAME" Burnrate-*.dmg Burnrate-*.zip Burnrate-*.sha256 \
             --title "Burnrate $GITHUB_REF_NAME" --notes-file notes.md --verify-tag

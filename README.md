@@ -67,9 +67,9 @@ countdown to each reset, so you can pace yourself or switch tools *before* you g
 
 ### Download
 
-1. Grab **`Burnrate-vX.Y.Z.zip`** from the [latest release](https://github.com/mhmoslemi/Burnrate/releases/latest)
-   (Apple silicon, macOS 14 or later).
-2. Unzip it and drag **Burnrate.app** into `/Applications`.
+1. Grab **`Burnrate-vX.Y.Z.dmg`** from the [latest release](https://github.com/mhmoslemi/Burnrate/releases/latest)
+   (Apple silicon, macOS 14 or later). A `.zip` is there too.
+2. Open it and drag **Burnrate** onto **Applications**.
 3. Burnrate isn't notarized by Apple yet, so clear the download quarantine once and open it:
 
    ```bash
@@ -168,6 +168,7 @@ stored. Burnrate borrows it read-only; it can't change or export it.
 make            # build build/Burnrate.app
 make test       # unit tests (Swift Testing)
 make install    # build, install and launch
+make dmg        # package build/Burnrate.dmg (drag-to-Applications disk image)
 make icon       # re-render the app icon
 Tools/make-screenshots.sh   # re-render the README images from the real views
 ```
