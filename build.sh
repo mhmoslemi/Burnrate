@@ -32,6 +32,7 @@ if [[ "${1:-}" == "--install" ]]; then
     DIR=/Applications; [[ -w "$DIR" ]] || DIR="$HOME/Applications"  # no admin rights: install for this user only
     DEST="$DIR/Burnrate.app"
     pkill -x Burnrate && sleep 1 || true  # let it exit before `open`, or LaunchServices fails with -600
+    pkill -x UsageWidget || true  # macOS keeps the old widget process alive; make it load the new build
     mkdir -p "$DIR"
     rm -rf "$DEST"
     ditto "$APP" "$DEST"

@@ -200,14 +200,7 @@ struct LimitRow: View {
         HStack(spacing: 6) {
             Text(limit.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 .frame(width: labelWidth, alignment: .leading)
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary)
-                    Capsule().fill(usageColor(limit.usedPercent))
-                        .frame(width: g.size.width * min(max(limit.usedPercent, 0), 100) / 100)
-                }
-            }
-            .frame(height: 5)
+            UsageMeter(percent: limit.usedPercent)
             Text("\(Int(limit.usedPercent.rounded()))%")
                 .font(.caption.weight(.semibold)).monospacedDigit().frame(width: 34, alignment: .trailing)
             Group {
