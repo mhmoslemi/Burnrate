@@ -26,24 +26,51 @@ func parseCodexLimits(line: String, now: Date) -> [Limit]? {
     return limits.isEmpty ? nil : limits
 }
 
+/// Last parse, keyed by the newest rollout's path, size and modification date. Codex only appends to its log, so an
+/// unchanged key means nothing new and the once-a-minute refresh reads no file at all.
+private var codexCache: (key: String, limits: [Limit])?
+private let codexLock = NSLock()
+
 /// Newest rate_limits found in the tails of the most recently modified ~/.codex/sessions rollouts.
 func readCodexLimits(now: Date) -> [Limit]? {
+    let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
     let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions")
-    let files = (FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey])?
+    let files = (FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys)?
         .compactMap { $0 as? URL } ?? [])
         .filter { $0.lastPathComponent.hasPrefix("rollout-") && $0.pathExtension == "jsonl" }
-        .map { ($0, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
-        .sorted { $0.1 > $1.1 }
-    let tail: UInt64 = 8 * 1024 * 1024  // rollouts grow to tens of MB; gaps between rate_limits events measured up to ~2 MB
-    for (url, _) in files.prefix(5) {
-        guard let h = try? FileHandle(forReadingFrom: url) else { continue }
-        defer { try? h.close() }
-        let size = (try? h.seekToEnd()) ?? 0
-        try? h.seek(toOffset: size > tail ? size - tail : 0)
-        let text = String(decoding: (try? h.readToEnd()) ?? Data(), as: UTF8.self)
-        for line in text.split(separator: "\n").reversed() where line.contains("\"rate_limits\"") {
-            if let limits = parseCodexLimits(line: String(line), now: now) { return limits }
+        .map { url -> (url: URL, date: Date, size: Int) in
+            let v = try? url.resourceValues(forKeys: Set(keys))
+            return (url, v?.contentModificationDate ?? .distantPast, v?.fileSize ?? 0)
         }
+        .sorted { $0.date > $1.date }
+    guard let newest = files.first else { return nil }
+    let key = "\(newest.url.path)|\(newest.size)|\(newest.date.timeIntervalSince1970)"
+    return codexLock.withLock {
+        if let cache = codexCache, cache.key == key {
+            return cache.limits.map { makeLimit($0.label, used: $0.usedPercent, resetsAt: $0.resetsAt, now: now) }
+        }
+        for file in files.prefix(5) {
+            // The latest event is usually in the last few KB; tool outputs can push it ~2 MB back.
+            for tail in [512 * 1024, 8 * 1024 * 1024] {
+                if let limits = lastCodexLimits(in: file.url, tail: UInt64(tail), now: now) {
+                    codexCache = (key, limits)
+                    return limits
+                }
+                if file.size <= tail { break }
+            }
+        }
+        return nil
+    }
+}
+
+private func lastCodexLimits(in url: URL, tail: UInt64, now: Date) -> [Limit]? {
+    guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
+    defer { try? h.close() }
+    let size = (try? h.seekToEnd()) ?? 0
+    try? h.seek(toOffset: size > tail ? size - tail : 0)
+    let text = String(decoding: (try? h.readToEnd()) ?? Data(), as: UTF8.self)
+    for line in text.split(separator: "\n").reversed() where line.contains("\"rate_limits\"") {
+        if let limits = parseCodexLimits(line: String(line), now: now) { return limits }
     }
     return nil
 }

@@ -9,6 +9,7 @@ import WidgetKit
     @Published var updatedAt: Date?
     private var lastClaudeFetch = Date.distantPast
     private var lastVisible = ""
+    private var menuBarCache: (key: String, image: NSImage)?
 
     init() {
         let saved = Snapshot.load()?.providers ?? []
@@ -35,6 +36,9 @@ import WidgetKit
     func menuBarImage(hidden: Set<String>) -> NSImage {
         func pct(_ p: ProviderUsage) -> String { p.maxPercent.map { "\(Int($0.rounded()))%" } ?? "–" }
         let shown = all.filter { !hidden.contains($0.name) }
+        // Redrawing costs far more than the minute-by-minute refresh itself, so only redraw when the text changes.
+        let key = shown.map { "\($0.name)=\(pct($0))" }.joined(separator: " ")
+        if let cache = menuBarCache, cache.key == key { return cache.image }
         let content = HStack(spacing: 8) {
             if shown.isEmpty { Image(systemName: "flame.fill") }
             ForEach(shown, id: \.name) { p in
@@ -53,6 +57,7 @@ import WidgetKit
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
         let image = renderer.nsImage ?? NSImage()
         image.isTemplate = true
+        menuBarCache = (key, image)
         return image
     }
 
@@ -201,8 +206,7 @@ struct ProviderCard: View {
                             .foregroundStyle(.secondary)
                     }
                     .font(.caption)
-                    ProgressView(value: min(max(limit.usedPercent, 0), 100), total: 100)
-                        .tint(usageColor(limit.usedPercent))
+                    UsageMeter(percent: limit.usedPercent)
                 }
             }
             if let error = usage.error {
