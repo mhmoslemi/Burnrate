@@ -5,6 +5,7 @@ struct Limit: Codable, Hashable {
     var label: String        // "5h", "Week", ...
     var usedPercent: Double  // 0...100
     var resetsAt: Date?
+    var window: TimeInterval? = nil  // full length of the window (5 h, 7 d, ...); nil when unknown and in older files
 }
 
 struct ProviderUsage: Codable, Hashable {

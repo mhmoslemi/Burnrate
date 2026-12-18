@@ -17,7 +17,10 @@ func parseAntigravityLimits(data: Data, now: Date) -> [Limit] {
                 let window = (b["window"] as? String).map { ["weekly": "Week", "daily": "Day"][$0.lowercased()] ?? $0 } ?? ""
                 let name = g["displayName"] as? String ?? b["displayName"] as? String ?? ""
                 let label = [name, window].filter { !$0.isEmpty }.joined(separator: " ")
-                return makeLimit(label, used: used(remaining), resetsAt: date(b["resetTime"]), now: now)
+                let length = (b["window"] as? String).flatMap {
+                    (["5h": 5 * 3600, "weekly": 7 * 86400, "daily": 86400] as [String: TimeInterval])[$0.lowercased()]
+                }
+                return makeLimit(label, used: used(remaining), resetsAt: date(b["resetTime"]), window: length, now: now)
             }
         }
     }
@@ -26,7 +29,7 @@ func parseAntigravityLimits(data: Data, now: Date) -> [Limit] {
         guard c["disabled"] as? Bool != true, let label = c["label"] as? String,
               let q = c["quotaInfo"] as? [String: Any] else { return nil }
         // proto3 JSON drops a 0 float, so quotaInfo without remainingFraction means none left.
-        return makeLimit(label, used: used(q["remainingFraction"] as? Double ?? 0), resetsAt: date(q["resetTime"]), now: now)
+        return makeLimit(label, used: used(q["remainingFraction"] as? Double ?? 0), resetsAt: date(q["resetTime"]), window: nil, now: now)
     }
 }
 
@@ -61,7 +64,7 @@ let antigravityNotSignedIn = "Antigravity: not signed in"
 
 func fetchAntigravity(previous: [Limit]) async -> ProviderUsage {
     // Kept numbers still respect resets that passed while we couldn't fetch.
-    let previous = previous.map { makeLimit($0.label, used: $0.usedPercent, resetsAt: $0.resetsAt, now: Date()) }
+    let previous = previous.map { makeLimit($0.label, used: $0.usedPercent, resetsAt: $0.resetsAt, window: $0.window, now: Date()) }
     func result(_ limits: [Limit], _ error: String?) -> ProviderUsage {
         ProviderUsage(name: "Antigravity", limits: limits, error: error, updatedAt: Date())
     }
@@ -101,6 +104,7 @@ func antigravityChecks(_ check: (String, Bool) -> Void) {
     check("antigravity summary reset times", summary.count == 4 && near(summary[0].resetsAt?.timeIntervalSince1970, 1797627600.123)
           && near(summary[1].resetsAt?.timeIntervalSince1970, 1797897600))
     check("antigravity reset passed -> 0%, nil", summary.count == 4 && summary[3].usedPercent == 0 && summary[3].resetsAt == nil)
+    check("antigravity summary windows: 5h, weekly, kept after reset", summary.map(\.window) == [18000, 604800, 18000, 604800])
 
     let models = parseAntigravityLimits(data: Data(#"""
         {"userStatus":{"cascadeModelConfigData":{"clientModelConfigs":[
@@ -112,6 +116,7 @@ func antigravityChecks(_ check: (String, Bool) -> Void) {
     check("antigravity per-model labels, no-quota + disabled skipped", models.map(\.label) == ["Gemini 3 Pro (High)", "Claude Sonnet 4.5"])
     check("antigravity per-model used, missing fraction = exhausted", models.count == 2 && near(models[0].usedPercent, 20)
           && near(models[1].usedPercent, 100) && near(models[0].resetsAt?.timeIntervalSince1970, 1797627600))
+    check("antigravity per-model window unknown", models.allSatisfy { $0.window == nil })
 
     let signedOut = Data(#"{"userStatus":{"cascadeModelConfigData":{"errorMessage":"error getting token source: You are not logged into Antigravity."}}}"#.utf8)
     check("antigravity signed-out body -> [] and detected", parseAntigravityLimits(data: signedOut, now: now).isEmpty && antigravitySignedOut(signedOut))

@@ -1,9 +1,9 @@
 import Foundation
 
-/// A window whose reset time already passed has started over: 0% used, next reset unknown.
-func makeLimit(_ label: String, used: Double, resetsAt: Date?, now: Date) -> Limit {
-    if let r = resetsAt, r <= now { return Limit(label: label, usedPercent: 0, resetsAt: nil) }
-    return Limit(label: label, usedPercent: used, resetsAt: resetsAt)
+/// A window whose reset time already passed has started over: 0% used, next reset unknown, same length.
+func makeLimit(_ label: String, used: Double, resetsAt: Date?, window: TimeInterval?, now: Date) -> Limit {
+    if let r = resetsAt, r <= now { return Limit(label: label, usedPercent: 0, resetsAt: nil, window: window) }
+    return Limit(label: label, usedPercent: used, resetsAt: resetsAt, window: window)
 }
 
 // MARK: - Codex (local session logs)
@@ -20,7 +20,7 @@ func parseCodexLimits(line: String, now: Date) -> [Limit]? {
         let minutes = w["window_minutes"] as? Int ?? 0
         let label = minutes == 300 ? "5h" : minutes == 10080 ? "Week" : "\(minutes / 60)h"
         let resetsAt = (w["resets_at"] as? Double).map { Date(timeIntervalSince1970: $0) }
-        return makeLimit(label, used: used, resetsAt: resetsAt, now: now)
+        return makeLimit(label, used: used, resetsAt: resetsAt, window: minutes > 0 ? Double(minutes * 60) : nil, now: now)
     }
     // Both windows null carries no information, so let the reader keep looking at older lines.
     return limits.isEmpty ? nil : limits
@@ -47,7 +47,7 @@ func readCodexLimits(now: Date) -> [Limit]? {
     let key = "\(newest.url.path)|\(newest.size)|\(newest.date.timeIntervalSince1970)"
     return codexLock.withLock {
         if let cache = codexCache, cache.key == key {
-            return cache.limits.map { makeLimit($0.label, used: $0.usedPercent, resetsAt: $0.resetsAt, now: now) }
+            return cache.limits.map { makeLimit($0.label, used: $0.usedPercent, resetsAt: $0.resetsAt, window: $0.window, now: now) }
         }
         for file in files.prefix(5) {
             // The latest event is usually in the last few KB; tool outputs can push it ~2 MB back.
@@ -97,13 +97,15 @@ func parseClaudeLimits(data: Data, now: Date) -> [Limit] {
             let kind = l["kind"] as? String ?? ""
             let label = kind == "session" ? "5h" : kind == "weekly_all" ? "Week"
                 : displayName("model") ?? displayName("surface") ?? claudeLabel((l["scope_key"] as? String) ?? kind)
-            return makeLimit(label, used: used, resetsAt: (l["resets_at"] as? String).flatMap(parseISODate), now: now)
+            let window = (["session": 5 * 3600, "weekly_all": 7 * 86400, "weekly_scoped": 7 * 86400] as [String: TimeInterval])[kind]
+            return makeLimit(label, used: used, resetsAt: (l["resets_at"] as? String).flatMap(parseISODate), window: window, now: now)
         }
     }
     func rank(_ k: String) -> Int { k == "five_hour" ? 0 : k == "seven_day" ? 1 : 2 }
     return obj.keys.filter { $0 != "extra_usage" }.sorted { (rank($0), $0) < (rank($1), $1) }.compactMap { key in
         guard let w = obj[key] as? [String: Any], let used = w["utilization"] as? Double else { return nil }
-        return makeLimit(claudeLabel(key), used: used, resetsAt: (w["resets_at"] as? String).flatMap(parseISODate), now: now)
+        let window: TimeInterval? = key.hasPrefix("five_hour") ? 5 * 3600 : key.hasPrefix("seven_day") ? 7 * 86400 : nil
+        return makeLimit(claudeLabel(key), used: used, resetsAt: (w["resets_at"] as? String).flatMap(parseISODate), window: window, now: now)
     }
 }
 
@@ -144,7 +146,7 @@ private func keychainCredentials() -> Data? {
 
 func fetchClaude(previous: [Limit]) async -> ProviderUsage {
     // Kept numbers still respect resets that passed while we couldn't fetch.
-    let previous = previous.map { makeLimit($0.label, used: $0.usedPercent, resetsAt: $0.resetsAt, now: Date()) }
+    let previous = previous.map { makeLimit($0.label, used: $0.usedPercent, resetsAt: $0.resetsAt, window: $0.window, now: Date()) }
     func result(_ limits: [Limit], _ error: String?) -> ProviderUsage {
         ProviderUsage(name: "Claude", limits: limits, error: error, updatedAt: Date())
     }
@@ -179,8 +181,5 @@ func fetchClaude(previous: [Limit]) async -> ProviderUsage {
 
 /// "resets in 2h 33m" / "6d 3h" / "12m"
 func resetText(_ date: Date?, now: Date) -> String? {
-    guard let date else { return nil }
-    let mins = max(0, Int(date.timeIntervalSince(now) / 60))
-    let (d, h, m) = (mins / 1440, mins % 1440 / 60, mins % 60)
-    return "resets in " + (d > 0 ? "\(d)d \(h)h" : h > 0 ? "\(h)h \(m)m" : "\(m)m")
+    date.map { "resets in " + durationText($0.timeIntervalSince(now)) }
 }

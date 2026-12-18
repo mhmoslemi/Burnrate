@@ -18,12 +18,14 @@ struct CodexParserTests {
         #expect(limits.map(\.label) == ["Week"])
         #expect(limits[0].usedPercent == 93)
         #expect(near(limits[0].resetsAt, 1797970293))
+        #expect(limits[0].window == 604800)
     }
 
     @Test func windowThatAlreadyResetReadsZero() throws {
         let limits = try #require(parseCodexLimits(line: line, now: Date(timeIntervalSince1970: 1798000000)))
         #expect(limits[0].usedPercent == 0)
         #expect(limits[0].resetsAt == nil)
+        #expect(limits[0].window == 604800)
     }
 
     @Test func primaryAndSecondaryWindows() throws {
@@ -32,6 +34,12 @@ struct CodexParserTests {
         #expect(limits.map(\.label) == ["5h", "2h"])
         #expect(limits.map(\.usedPercent) == [12.5, 40])
         #expect(limits[1].resetsAt == nil)
+        #expect(limits.map(\.window) == [18000, 7200])
+    }
+
+    @Test func missingWindowMinutesGivesNoWindow() throws {
+        let noWindow = #"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":5,"resets_at":1797910000}}}}"#
+        #expect(try #require(parseCodexLimits(line: noWindow, now: before))[0].window == nil)
     }
 
     @Test(arguments: [
@@ -55,6 +63,12 @@ struct ClaudeParserTests {
         #expect(limits.map(\.label) == ["5h", "Week", "Fable", "Some New Thing"])
         #expect(limits.map(\.usedPercent) == [32, 48, 80, 5])
         #expect(near(limits[2].resetsAt, 1797858000))
+        #expect(limits.map(\.window) == [18000, 604800, 604800, 604800])
+    }
+
+    @Test func unknownKindHasNoWindow() {
+        let body = Data(#"{"limits":[{"kind":"monthly","percent":5}]}"#.utf8)
+        #expect(parseClaudeLimits(data: body, now: early).map(\.window) == [nil])
     }
 
     // Older shape: top-level windows, 6 fractional digits, offsets, nulls, unknown keys, extra_usage ignored.
@@ -68,11 +82,12 @@ struct ClaudeParserTests {
         #expect(near(limits[1].resetsAt, 1797627600))      // +02:30 offset
         #expect(near(limits[2].resetsAt, 1797670800))
         #expect(limits[3].resetsAt == nil)
+        #expect(limits.map(\.window) == [18000, 604800, 604800, 604800])
     }
 
     @Test func windowsThatAlreadyResetReadZero() {
         let limits = parseClaudeLimits(data: legacy, now: Date(timeIntervalSince1970: 1797627700))
-        #expect(limits[0].usedPercent == 0 && limits[0].resetsAt == nil)
+        #expect(limits[0].usedPercent == 0 && limits[0].resetsAt == nil && limits[0].window == 18000)
         #expect(limits[1].usedPercent == 0)
     }
 
@@ -106,7 +121,7 @@ struct FormattingTests {
 
     @Test func snapshotRoundTrips() throws {
         let snapshot = Snapshot(providers: [
-            ProviderUsage(name: "Claude", limits: [Limit(label: "5h", usedPercent: 42, resetsAt: Date(timeIntervalSince1970: 1797627600))],
+            ProviderUsage(name: "Claude", limits: [Limit(label: "5h", usedPercent: 42, resetsAt: Date(timeIntervalSince1970: 1797627600), window: 18000)],
                           error: nil, updatedAt: Date(timeIntervalSince1970: 1797620000)),
         ])
         let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601
@@ -114,5 +129,13 @@ struct FormattingTests {
         let decoded = try d.decode(Snapshot.self, from: e.encode(snapshot))
         #expect(decoded.providers == snapshot.providers)
         #expect(decoded.providers[0].maxPercent == 42)
+    }
+
+    @Test func oldSnapshotWithoutWindowDecodes() throws {
+        let old = #"{"providers":[{"name":"Codex","limits":[{"label":"Week","usedPercent":93,"resetsAt":"2026-12-22T20:11:33Z"}],"updatedAt":"2026-12-18T13:20:00Z"}]}"#
+        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
+        let limit = try d.decode(Snapshot.self, from: Data(old.utf8)).providers[0].limits[0]
+        #expect(limit == Limit(label: "Week", usedPercent: 93, resetsAt: Date(timeIntervalSince1970: 1797970293)))
+        #expect(limit.window == nil)
     }
 }

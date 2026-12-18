@@ -12,7 +12,7 @@ let package = Package(
             path: "Sources",
             exclude: ["App/BurnrateApp.swift", "App/Logos.swift", "Shared/Logo.swift", "Widget"],
             sources: [
-                "Shared/Snapshot.swift", "Shared/Stats.swift", "App/Providers.swift", "App/Antigravity.swift",
+                "Shared/Snapshot.swift", "Shared/Stats.swift", "Shared/Pace.swift", "App/Providers.swift", "App/Antigravity.swift",
                 "App/LogScanner.swift", "App/ClaudeHistory.swift", "App/CodexHistory.swift",
             ]
         ),
