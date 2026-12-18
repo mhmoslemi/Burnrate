@@ -4,7 +4,10 @@ import WidgetKit
 
 @main
 struct UsageWidgets: WidgetBundle {
-    var body: some Widget { UsageWidget() }
+    var body: some Widget {
+        UsageWidget()
+        UsageHistoryWidget()
+    }
 }
 
 struct UsageWidget: Widget {
@@ -183,7 +186,13 @@ struct LargeView: View {
                     if p.limits.isEmpty {
                         Text(p.error ?? "No data").font(.caption).foregroundStyle(.secondary)
                     }
-                    ForEach(p.limits, id: \.label) { LimitRow(limit: $0, now: now, labelWidth: 96) }
+                    ForEach(p.limits, id: \.label) { limit in
+                        LimitRow(limit: limit, now: now, labelWidth: 96)
+                        // Only warnings here: the large widget has room for them, not for every projection.
+                        if let p = pace(of: limit, now: now), p.isWarning {
+                            PaceLabel(pace: p, now: now).padding(.leading, 102)
+                        }
+                    }
                 }
             }
         }

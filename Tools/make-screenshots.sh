@@ -9,7 +9,9 @@ trap 'rm -rf "$tmp"' EXIT
 sed 's/^@main$//' Sources/App/BurnrateApp.swift > "$tmp/BurnrateApp.swift"
 sed 's/^@main$//' Sources/Widget/UsageWidget.swift > "$tmp/UsageWidget.swift"
 cp Tools/screenshots.swift "$tmp/main.swift"
+sources=(); for f in Sources/App/*.swift Sources/Widget/*.swift; do
+    [[ $f == */BurnrateApp.swift || $f == */UsageWidget.swift ]] || sources+=("$f"); done
 swiftc -target "$(uname -m)-apple-macos14.0" -swift-version 5 -O \
-    Sources/Shared/*.swift Sources/App/Providers.swift Sources/App/Antigravity.swift Sources/App/Logos.swift \
-    "$tmp/BurnrateApp.swift" "$tmp/UsageWidget.swift" "$tmp/main.swift" -o "$tmp/screenshots"
+    Sources/Shared/*.swift "${sources[@]}" "$tmp/BurnrateApp.swift" "$tmp/UsageWidget.swift" "$tmp/main.swift" \
+    -o "$tmp/screenshots"
 "$tmp/screenshots"

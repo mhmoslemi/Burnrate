@@ -7,6 +7,10 @@ import WidgetKit
     @Published var codex: ProviderUsage
     @Published var antigravity: ProviderUsage
     @Published var updatedAt: Date?
+    @Published private(set) var stats = StatsSnapshot.load()  // token history; from disk first, so the popover has it at once
+    @Published private(set) var archivesSkipped = 0  // compressed Codex logs unread because zstd is missing
+    private var statsCheckedAt = Date.distantPast
+    private var statsBusy = false
     private var lastClaudeFetch = Date.distantPast
     private var lastVisible = ""
     private var menuBarCache: (key: String, image: NSImage)?
@@ -24,6 +28,12 @@ import WidgetKit
             while true {
                 await refresh(claudeEvery: 300)
                 try? await Task.sleep(for: .seconds(60))
+            }
+        }
+        Task {
+            while true {
+                refreshStats()
+                try? await Task.sleep(for: .seconds(600))
             }
         }
     }
@@ -77,6 +87,32 @@ import WidgetKit
         }
     }
 
+    /// Re-reads the token logs off the main thread, unless a read is already running or the last one is newer than
+    /// `maxAge` seconds. Saves stats.json, publishes and reloads the history widget only when the numbers changed.
+    func refreshStats(ifOlderThan maxAge: TimeInterval = 0) {
+        guard !statsBusy, Date().timeIntervalSince(statsCheckedAt) >= maxAge else { return }
+        statsBusy = true
+        let old = stats?.providers
+        Task {
+            let (fresh, skipped) = await Task.detached(priority: .utility) { () -> (StatsSnapshot?, Int) in
+                let providers = [ProviderHistory(name: "Claude", hourly: readClaudeHistory()),
+                                 ProviderHistory(name: "Codex", hourly: readCodexHistory())]
+                let skipped = codexArchivesSkipped  // only valid right after readCodexHistory(), on this task
+                guard providers != old else { return (nil, skipped) }
+                let snapshot = StatsSnapshot(providers: providers, updatedAt: Date())
+                do { try snapshot.save() } catch { print("Burnrate: could not save stats: \(error)") }
+                return (snapshot, skipped)
+            }.value
+            statsBusy = false
+            statsCheckedAt = Date()
+            if archivesSkipped != skipped { archivesSkipped = skipped }
+            if let fresh {
+                stats = fresh
+                WidgetCenter.shared.reloadTimelines(ofKind: historyWidgetKind)
+            }
+        }
+    }
+
     private func publish() {
         let snapshot = Snapshot(providers: all)
         do { try snapshot.save() } catch { print("Burnrate: could not save snapshot: \(error)") }
@@ -86,7 +122,7 @@ import WidgetKit
         }.joined(separator: "|")
         if visible != lastVisible {
             lastVisible = visible
-            WidgetCenter.shared.reloadAllTimelines()
+            WidgetCenter.shared.reloadTimelines(ofKind: "UsageWidget")  // the history widget has its own reloads
         }
     }
 }
@@ -116,23 +152,35 @@ struct MenuView: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
     @State private var refreshing = false
+    @State private var spin = 0.0  // degrees; each click adds one full, eased turn
+    @State private var showHistory = false
     @AppStorage(hiddenInMenuBarKey) private var hiddenInMenuBar = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(store.all, id: \.name) { ProviderCard(usage: $0) }
+            Picker("View", selection: $showHistory) {
+                Text("Limits").tag(false)
+                Text("History").tag(true)
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            if showHistory {
+                StatsView(stats: store.stats, codexArchivesSkipped: store.archivesSkipped)  // only built while visible, so charts cost nothing otherwise
+            } else {
+                ForEach(store.all, id: \.name) { ProviderCard(usage: $0) }
+            }
             HStack(spacing: 14) {
                 if let updated = store.updatedAt {
                     Text("Updated \(updated.formatted(date: .omitted, time: .shortened))").font(.caption)
                 }
                 Spacer()
                 Button {
-                    Task { refreshing = true; await store.refresh(claudeEvery: 60); refreshing = false }
+                    // One smooth turn per click; a looping animation would snap back when the refresh ends.
+                    withAnimation(.easeInOut(duration: 0.7)) { spin += 360 }
+                    refreshing = true
+                    store.refreshStats()
+                    Task { await store.refresh(claudeEvery: 60); refreshing = false }
                 } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .rotationEffect(.degrees(refreshing ? 360 : 0))
-                        .animation(refreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default,
-                                   value: refreshing)
+                    Image(systemName: "arrow.clockwise").rotationEffect(.degrees(spin))
                 }
                 .disabled(refreshing)
                 .help("Refresh now")
@@ -159,6 +207,10 @@ struct MenuView: View {
         }
         .padding(12)
         .frame(width: 300)
+        // The popover's window becomes key each time it opens.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            store.refreshStats(ifOlderThan: 120)
+        }
     }
 
     private func shownInMenuBar(_ name: String) -> Binding<Bool> {
@@ -207,6 +259,7 @@ struct ProviderCard: View {
                     }
                     .font(.caption)
                     UsageMeter(percent: limit.usedPercent)
+                    if let p = pace(of: limit, now: Date()) { PaceLabel(pace: p) }
                 }
             }
             if let error = usage.error {

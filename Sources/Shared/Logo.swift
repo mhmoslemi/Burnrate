@@ -38,6 +38,29 @@ func usageColor(_ percent: Double) -> Color {
     percent < 70 ? .green : percent < 90 ? .orange : .red
 }
 
+extension Pace {
+    /// Whether this projection is worth interrupting for (the limit runs out before it resets, or already has).
+    var isWarning: Bool { if case .onTrack = self { false } else { true } }
+}
+
+/// Burn-rate line under a limit: quiet when on track, orange when the limit will run out before it resets.
+struct PaceLabel: View {
+    let pace: Pace
+    var now = Date()
+
+    var body: some View {
+        let (symbol, color): (String, Color) = switch pace {
+        case .onTrack: ("checkmark.circle", .secondary)
+        case .hitsLimit: ("flame.fill", .orange)
+        case .limitReached: ("exclamationmark.octagon.fill", .red)
+        }
+        Label(paceText(pace, now: now), systemImage: symbol)
+            .font(.caption2)
+            .foregroundStyle(color)
+            .lineLimit(1)
+    }
+}
+
 /// Thin rounded bar filled to `percent` (0–100) in the usage colour; pure SwiftUI so widgets and snapshots can draw it.
 struct UsageMeter: View {
     let percent: Double
