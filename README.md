@@ -185,7 +185,7 @@ stored. Burnrate borrows it read-only; it can't change or export it.
 | *No Codex sessions yet* | Run any Codex command once. |
 | *Antigravity not running* | Start `agy`, or open VS Code with the Antigravity extension. |
 | *Antigravity: not signed in* | Click **Sign in to Antigravity…** in the popover, finish in Terminal, then **Refresh**. |
-| Widget missing from the gallery | Open Burnrate once, then check `pluginkit -m -p com.apple.widgetkit-extension -v \| grep -i burnrate`. Log out and in if it's listed but not shown. |
+| Widget missing from the gallery | Run `make install` again (it re-registers the widget), or run `pluginkit -e use -i io.github.mhmoslemi.Burnrate.Widget`. Copies of Burnrate in the Trash or on a mounted DMG can confuse macOS: empty the Trash / eject the DMG. |
 | Codex history stops about a week back | Install `zstd` (`brew install zstd`) so Burnrate can read Codex's compressed logs. |
 | Letters instead of logos | Install the vendor's app (see Requirements), then quit and reopen Burnrate. |
 

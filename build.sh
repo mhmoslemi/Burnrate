@@ -36,8 +36,13 @@ if [[ "${1:-}" == "--install" ]]; then
     mkdir -p "$DIR"
     rm -rf "$DEST"
     ditto "$APP" "$DEST"
-    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST"
+    # Several copies with the same bundle ID (this build folder, a mounted DMG, the Trash) can leave the widget
+    # registered nowhere, so drop the build copy and explicitly elect the installed widget.
+    LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+    "$LSREGISTER" -u "$APP" || true
+    "$LSREGISTER" -f "$DEST"
     pluginkit -a "$DEST/Contents/PlugIns/UsageWidget.appex"
+    pluginkit -e use -i io.github.mhmoslemi.Burnrate.Widget
     open "$DEST"
     echo "Installed $DEST"
 fi
