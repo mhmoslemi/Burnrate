@@ -24,11 +24,17 @@ import WidgetKit
         }
     }
 
-    /// Official glyphs + percentages drawn as one template image, so it tints like a native menu bar icon.
-    var menuBarImage: NSImage {
+    /// Every provider, in display order.
+    var all: [ProviderUsage] { [claude, codex] }
+
+    /// Official glyphs + percentages of the providers not hidden, drawn as one template image so it tints like a native
+    /// menu bar icon. With everything hidden it's just a flame, so the item stays clickable.
+    func menuBarImage(hidden: Set<String>) -> NSImage {
         func pct(_ p: ProviderUsage) -> String { p.maxPercent.map { "\(Int($0.rounded()))%" } ?? "–" }
+        let shown = all.filter { !hidden.contains($0.name) }
         let content = HStack(spacing: 8) {
-            ForEach([claude, codex], id: \.name) { p in
+            if shown.isEmpty { Image(systemName: "flame.fill") }
+            ForEach(shown, id: \.name) { p in
                 HStack(spacing: 3) {
                     if let glyph = logoImage("\(p.name)Glyph") {
                         Image(nsImage: glyph).resizable().frame(width: 15, height: 15)
@@ -61,7 +67,7 @@ import WidgetKit
     }
 
     private func publish() {
-        let snapshot = Snapshot(providers: [claude, codex])
+        let snapshot = Snapshot(providers: all)
         do { try snapshot.save() } catch { print("Burnrate: could not save snapshot: \(error)") }
         // Widget reloads are budgeted: only ask when something the widget shows has changed.
         let visible = snapshot.providers.map { p in
@@ -74,14 +80,20 @@ import WidgetKit
     }
 }
 
+/// Comma-separated names of providers hidden from the menu bar (they still show in the popover and widgets).
+let hiddenInMenuBarKey = "hiddenInMenuBar"
+
+func hiddenSet(_ stored: String) -> Set<String> { Set(stored.split(separator: ",").map(String.init)) }
+
 struct BurnrateApp: App {
     @StateObject private var store = Store()
+    @AppStorage(hiddenInMenuBarKey) private var hiddenInMenuBar = ""
 
     var body: some Scene {
         MenuBarExtra {
             MenuView().environmentObject(store)
         } label: {
-            Image(nsImage: store.menuBarImage)
+            Image(nsImage: store.menuBarImage(hidden: hiddenSet(hiddenInMenuBar)))
         }
         .menuBarExtraStyle(.window)
     }
@@ -92,11 +104,11 @@ struct MenuView: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
     @State private var refreshing = false
+    @AppStorage(hiddenInMenuBarKey) private var hiddenInMenuBar = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ProviderCard(usage: store.claude)
-            ProviderCard(usage: store.codex)
+            ForEach(store.all, id: \.name) { ProviderCard(usage: $0) }
             HStack(spacing: 14) {
                 if let updated = store.updatedAt {
                     Text("Updated \(updated.formatted(date: .omitted, time: .shortened))").font(.caption)
@@ -113,6 +125,10 @@ struct MenuView: View {
                 .disabled(refreshing)
                 .help("Refresh now")
                 Menu {
+                    Section("Show in Menu Bar") {
+                        ForEach(store.all, id: \.name) { p in Toggle(p.name, isOn: shownInMenuBar(p.name)) }
+                    }
+                    Divider()
                     Toggle("Launch at Login", isOn: Binding(get: { launchAtLogin }, set: setLaunchAtLogin))
                     Divider()
                     Button("Quit Burnrate") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
@@ -131,6 +147,14 @@ struct MenuView: View {
         }
         .padding(12)
         .frame(width: 300)
+    }
+
+    private func shownInMenuBar(_ name: String) -> Binding<Bool> {
+        Binding(get: { !hiddenSet(hiddenInMenuBar).contains(name) }, set: { show in
+            var hidden = hiddenSet(hiddenInMenuBar)
+            if show { hidden.remove(name) } else { hidden.insert(name) }
+            hiddenInMenuBar = hidden.sorted().joined(separator: ",")
+        })
     }
 
     private func setLaunchAtLogin(_ on: Bool) {

@@ -23,6 +23,7 @@ limits you've used and when they reset, so you never hit a wall in the middle of
 ## Features
 
 - **Menu bar** – official Claude and Codex glyphs with the most-used limit of each; adapts to light and dark menu bars.
+  Pick which tools appear there (⚙︎ → *Show in Menu Bar*); click it to see everything.
 - **Popover** – every limit with a coloured bar (green < 70 %, orange < 90 %, red ≥ 90 %) and a reset countdown.
 - **Widgets** – small (rings with logos) and medium (all limits with live countdowns) for the desktop and Notification Center.
 - **No setup** – reuses the logins Claude Code and Codex already have on your Mac. No API keys to paste.
