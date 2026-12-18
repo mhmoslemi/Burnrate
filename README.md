@@ -184,7 +184,7 @@ build.sh    swiftc + ad-hoc codesign: no Xcode project
 ```
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), run `make test`, and keep it dependency-free.
-Every push runs the tests, builds on macOS 14 and the latest macOS, and lints the scripts. Every `vX.Y.Z` tag
+Every push runs the tests, builds on the oldest and newest macOS runners, and lints the scripts. Every `vX.Y.Z` tag
 publishes a release.
 
 ## Disclaimer

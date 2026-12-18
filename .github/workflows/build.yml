@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-latest]  # oldest supported macOS and the newest runner
+        os: [macos-15, macos-latest]  # oldest runner GitHub still offers (the app targets macOS 14) and the newest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
